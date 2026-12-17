@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added Node.js 22 support (`engines.node >= 22.0.0`, `tsdown` target `node22`, and Node `22` in the CI test matrix).
 - Added regression fixtures (`tests/fail/issue86_regression.lua`, `tests/pass/multi_return_cast.lua`) and a live LuaLS integration test pinning multi-return validator and `math.type` narrowing behavior (#86).
 - Documented the `---@cast` annotation workaround for multi-return validators and `math.type` guards in `README.md` (#86).
 

@@ -6,7 +6,7 @@ export default defineConfig({
   dts: true,
   clean: true,
   sourcemap: true,
-  target: "node24",
+  target: "node22",
   shims: true,
   fixedExtension: false,
   alias: {

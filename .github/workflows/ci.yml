@@ -28,7 +28,7 @@ jobs:
       matrix:
         # No 1-vCPU "ubuntu-slim": its 15-minute limit would block releases.
         os: [ubuntu-latest, windows-latest, macos-latest, macos-26-intel, ubuntu-26.04-arm]
-        node: [24, 26]
+        node: [22, 24, 26]
     # Requires the live tests (one shared LuaLS download per run).
     env:
       NANOS_LIVE_TESTS: "1"
