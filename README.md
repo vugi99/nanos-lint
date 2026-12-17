@@ -25,7 +25,7 @@ A dedicated, fast linter and type-checker for **[nanos world](https://nanos-worl
 
 ## Requirements
 
-- **Node.js**: `>= 22.0.0` (required for npm/npx CLI usage; standalone release bundles include all dependencies)
+- **Node.js**: `>= 22.0.0`
 
 ---
 
@@ -67,18 +67,12 @@ This generates a `.luarc.json` file in your workspace pointing to the nanos worl
 
 ### 4. Pre-warm Cache for Offline / Docker Environments
 
-To pre-populate all required assets (both LuaLS binary and nanos world annotations) for air-gapped CI or container builds:
-
-```bash
-npx nanos-lint warmup
-```
-
-Offline execution uses only local dependencies and skips all nanos-lint network requests:
+To run in offline or air-gapped CI/container environments, install `nanos-lint` globally, warm the cache once online (fetching the LuaLS binary and nanos world annotations), and then run with `--offline`:
 
 ```sh
-nanos-lint warmup                         # provision online
+npm install -g nanos-lint                 # install online
+nanos-lint warmup                         # provision cache online
 nanos-lint check Packages/events --offline
-npx --offline nanos-lint check Packages/events --offline
 ```
 
 For `latest`, offline mode selects the highest usable cached version (numeric tag order)
@@ -650,20 +644,6 @@ npx nanos-lint check Shared/utility.lua Server/main.lua
 - **Project Root Discovery**: When checking subpaths or individual files (e.g. `Server/main.lua`), `nanos-lint` searches upward to locate the enclosing project root containing `.luarc.json` so custom realm mappings and dependencies are properly loaded.
 - **Unrequested Sibling Exclusion**: To prevent unrelated files under the common ancestor directory from defining globals that mask `undefined-global` diagnostics in requested files, `nanos-lint` automatically excludes unrequested siblings during the check.
 - **Root Filesystem Protection**: Target paths must share a common project directory. Passing disjoint paths spanning the filesystem root (or different drive letters on Windows) is rejected with an error.
-
----
-
-## Pre-packaged Release Distributions (Offline / CD)
-
-Pre-packaged release bundles containing the platform's `lua-language-server` binary, vendored `annotations.lua`, and the nanos-lint CLI wrapper are available on the [Releases](https://github.com/vugi99/nanos-lint/releases) page:
-
-- `nanos-lint-<version>-windows-x64.zip`
-- `nanos-lint-<version>-linux-x64.tar.gz`
-- `nanos-lint-<version>-linux-arm64.tar.gz`
-- `nanos-lint-<version>-macos-arm64.tar.gz` (Apple Silicon)
-- `nanos-lint-<version>-macos-x64.tar.gz` (Intel)
-
-These bundles are fully self-contained and ready for offline CI/CD environments with Node.js installed, eliminating the need to download LuaLS or annotations at runtime. Simply extract the archive and run `./nanos-lint` (Linux & macOS) or `nanos-lint.cmd` (Windows).
 
 ---
 

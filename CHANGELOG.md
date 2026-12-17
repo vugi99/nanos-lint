@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- Dropped full pre-packaged standalone release builds (`nanos-lint-<version>-<platform>.{zip,tar.gz}` and `SHA256SUMS`), along with `scripts/package-release.ts`, `scripts/packaging/`, `tests/packaging/`, and their coverage entries and release workflow step. Because nanos world is in alpha and its API annotations are updated regularly, pre-packaged builds quickly become outdated; for offline usage, install globally (`npm install -g nanos-lint`), warm the cache (`nanos-lint warmup`), and run with `--offline`.
 - Removed legacy `eslint.config.mjs`, `.prettierrc.json`, and `.prettierignore` configuration files.
 
 ## [3.6.2] - 2026-12-17

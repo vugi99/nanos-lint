@@ -74,7 +74,7 @@ git push origin "v$VERSION"
 ```
 
 - Push the commit **before** the tag so the tagged commit exists on the remote and the triggered CI/release run finds it.
-- `release.yml` fires on the tag-triggered CI run: it verifies the tag matches `package.json`, builds all five standalone distributions, creates the GitHub Release with generated notes, updates the floating major tag, and publishes to npm via trusted publishing.
+- `release.yml` fires on the tag-triggered CI run: it verifies the tag matches `package.json`, creates the GitHub Release with generated notes, updates the floating major tag, and publishes to npm via trusted publishing.
 - Do not push tags with `--force`, and do not re-create an existing tag.
 
 ### 7. Post-Release: GitHub Marketplace Publishing
