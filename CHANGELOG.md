@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.6.2] - 2026-12-17
+
 ### Added
 
 - Added Node.js 22 support (`engines.node >= 22.0.0`, `tsdown` target `node22`, and Node `22` in the CI test matrix).

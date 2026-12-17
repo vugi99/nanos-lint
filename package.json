@@ -1,6 +1,6 @@
 {
   "name": "nanos-lint",
-  "version": "3.6.1",
+  "version": "3.6.2",
   "description": "Linter and type-checker for nanos world Lua scripts powered by LuaLS",
   "keywords": [
     "nanos-world",
