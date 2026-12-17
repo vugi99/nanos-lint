@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Replaced ESLint (`eslint`, `@eslint/js`, `typescript-eslint`, `@typescript-eslint/eslint-plugin`, `@typescript-eslint/parser`, `eslint-config-prettier`) with `oxlint` and `oxlint-tsgolint` (`typeAware: true`) in `.oxlintrc.json`, porting the previous rules, overrides, and custom `local/no-empty-catch` rule (via `scripts/oxlint-local-plugin.mjs`), and replacing inline `eslint-disable-next-line` comments with `oxlint-disable-next-line` (`respectEslintDisableDirectives: false`). Kept `tsc --noEmit` and `dependency-cruiser`, and removed the now-unneeded `typescript >= 6.1.0` ignore rule from `.github/dependabot.yml`.
+- Replaced Prettier (`prettier`) with `oxfmt` in `.oxfmtrc.json`, migrating options and ignore patterns from `.prettierrc.json` and `.prettierignore`, and updating `prettier-ignore` to `oxfmt-ignore`. Net `node_modules` count dropped by 79 packages (86 removed, 7 added).
+- Local before/after wall-clock timings (warm run, including `npm` startup overhead): `npm run format:check` dropped from 2.46s to 0.16s (~17ms tool-reported, ~15.5× faster; cold 2.79s → 0.19s); `npm run lint` dropped from 5.07s to 0.61s (~478ms tool-reported, ~8.4× faster; cold 5.15s → 0.61s).
+
+### Removed
+
+- Removed legacy `eslint.config.mjs`, `.prettierrc.json`, and `.prettierignore` configuration files.
+
 ## [3.6.2] - 2026-12-17
 
 ### Added

@@ -26,7 +26,7 @@ describe("config module", () => {
     expect(root).toBeDefined();
     expect(typeof root).toBe("string");
 
-    // eslint-disable-next-line @typescript-eslint/no-deprecated
+    // oxlint-disable-next-line typescript/no-deprecated
     const defDir = getDefinitionsDir();
     expect(defDir).toBeDefined();
     expect(defDir).toContain("annotations");

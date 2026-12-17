@@ -683,8 +683,8 @@ npm run gates
 npm run check:all
 
 # Run individual quality gates
-npm run format:check    # Prettier code formatting (auto-fix via npm run format:fix)
-npm run lint            # ESLint
+npm run format:check    # Oxfmt code formatting (auto-fix via npm run format:fix)
+npm run lint            # Oxlint (with type-aware linting)
 npm run lint:deps       # Dependency architecture & license checks (dependency-cruiser)
 npm run lint:comments   # Comment density limit (<= 10%)
 npm run lint:docstrings # Docstring coverage (>= 90% top-level/exported function coverage per file in src/)

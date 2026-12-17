@@ -84,7 +84,7 @@ describe("luals utilities", () => {
     });
 
     it("rejects values that could escape the cache directory", () => {
-      // prettier-ignore
+      // oxfmt-ignore
       const rejected = [
         "../../etc", "..", ".", "3.19.1/../../evil", "C:\\Windows\\System32\\evil",
         "3.19.1; rm -rf /", "3.19.1$(whoami)", "", "   ", "v", "-3.19.1", "a".repeat(65),

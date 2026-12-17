@@ -12,7 +12,7 @@ This document outlines the architectural principles, codebase structure, develop
 - **Language**: TypeScript 6 (ES2022 / NodeNext modules)
 - **Bundler**: `tsdown` 0.23 (powered by Rolldown, compiles `src/` to a standalone `dist/` targeting Node.js 22 with zero runtime dependencies)
 - **Testing**: `vitest` 5 (unit tests and live LuaLS integration tests)
-- **Linting & Code Quality**: `eslint` 10 (flat config `eslint.config.mjs` with `typescript-eslint`)
+- **Linting & Formatting**: `oxlint` (`.oxlintrc.json` with `oxlint-tsgolint` type-aware linting and `scripts/oxlint-local-plugin.mjs`) and `oxfmt` (`.oxfmtrc.json`)
 - **API Definitions**: Upstream repository `https://github.com/nanos-world/vscode-extension` (`docgen-output` branch), loaded via bundled `annotations.lua` or dynamic date-based user cache
 
 ---
@@ -80,7 +80,7 @@ npm run gates
 Alternatively, you can run the individual quality gates:
 
 ```bash
-# 1. Check code formatting with Prettier (auto-fix via `npm run format:fix`)
+# 1. Check code formatting with Oxfmt (auto-fix via `npm run format:fix`)
 npm run format:check
 
 # 2. Lint the codebase (must have 0 errors and 0 warnings)

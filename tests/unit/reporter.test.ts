@@ -144,13 +144,13 @@ describe("reporter module", () => {
 
     // formatPretty without color should contain no ANSI escapes
     const plainPretty = formatPretty(mockFailingResult, mockCwd, false);
-    // eslint-disable-next-line no-control-regex
+    // oxlint-disable-next-line no-control-regex
     expect(plainPretty).not.toMatch(/\x1b\[[0-9;]*m/);
     expect(plainPretty).toContain("2 problems (1 error, 1 warning) found across 1 file.");
 
     // formatPretty with color should contain ANSI escapes
     const colorPretty = formatPretty(mockFailingResult, mockCwd, true);
-    // eslint-disable-next-line no-control-regex
+    // oxlint-disable-next-line no-control-regex
     expect(colorPretty).toMatch(/\x1b\[[0-9;]*m/);
   });
 
