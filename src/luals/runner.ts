@@ -3,7 +3,6 @@ import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { logger } from "../logger.js";
-import { getPackageRoot } from "../config.js";
 import { systemPaths } from "../paths.js";
 import { fileUriToPath } from "../types.js";
 import type { CheckOptions, CheckResult, DiagnosticReport } from "../types.js";
@@ -66,15 +65,6 @@ export async function resolveLuaLSBinary(
     return assertValidLuaLSBinary(process.env.LUALS_BIN, "LUALS_BIN");
   }
 
-  // 2. Bundled with package (release distribution) - check early for default version to avoid network delay
-  if (options?.reuseExisting !== false && (!version || version === "latest")) {
-    const defaultInfo = getPlatformInfo(FALLBACK_LUALS_VERSION);
-    const defaultBundledPath = path.join(getPackageRoot(), defaultInfo.binaryRelativePath);
-    if (fs.existsSync(defaultBundledPath) && isBinaryValid(defaultBundledPath)) {
-      return defaultBundledPath;
-    }
-  }
-
   const isDefaultOrLatest = !version || version === "latest";
 
   const baseCacheDir = options?.cacheDir ?? getBaseLuaLSCacheDir();
@@ -83,14 +73,6 @@ export async function resolveLuaLSBinary(
   if (!isDefaultOrLatest) {
     const resolvedVersion = await resolveLuaLSVersion(version);
     const info = getPlatformInfo(resolvedVersion);
-
-    // Bundled with package for explicitly requested version
-    if (options?.reuseExisting !== false) {
-      const bundledPath = path.join(getPackageRoot(), info.binaryRelativePath);
-      if (fs.existsSync(bundledPath) && isBinaryValid(bundledPath)) {
-        return bundledPath;
-      }
-    }
 
     // User cache for explicitly requested version
     const cachedDir = getCacheDir(resolvedVersion, baseCacheDir);

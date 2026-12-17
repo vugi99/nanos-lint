@@ -58,7 +58,7 @@ describe("config module", () => {
     expect(config.runtime?.special?.["Package.Require"]).toBe("require");
     expect(config.diagnostics?.enable).toBe(true);
     expect(config.diagnostics?.severity?.["unused-local"]).toBe("Warning");
-    expect(config.workspace?.ignoreDir).toContain("script");
+    expect(config.workspace?.ignoreDir).toContain("vendor");
     expect(config.workspace?.ignoreDir).toContain("node_modules");
   });
 
@@ -172,7 +172,7 @@ describe("config module", () => {
     expect(merged.runtime?.version).toBe("Lua 5.4");
     expect(merged.workspace?.library).toContain(fakeDefDir);
     expect(merged.workspace?.ignoreDir).toContain("custom_ignore");
-    expect(merged.workspace?.ignoreDir).toContain("script");
+    expect(merged.workspace?.ignoreDir).toContain("vendor");
     expect(merged.diagnostics?.globals).toContain("Server");
     expect(merged.diagnostics?.globals).toContain("MyCustomGlobal");
     expect(merged.diagnostics?.severity?.["undefined-field"]).toBe("Information");
@@ -227,7 +227,7 @@ describe("config module", () => {
       runtime: { version: "Lua 5.4" },
       workspace: {
         library: [],
-        ignoreDir: ["script", "meta", "locale", "log", "node_modules"],
+        ignoreDir: ["vendor", "dist", "node_modules"],
       },
     };
 
@@ -246,8 +246,8 @@ describe("config module", () => {
     });
 
     // Default structural rules MUST still be in ignoreDir
-    expect(merged.workspace?.ignoreDir).toContain("script");
-    expect(merged.workspace?.ignoreDir).toContain("meta");
+    expect(merged.workspace?.ignoreDir).toContain("vendor");
+    expect(merged.workspace?.ignoreDir).toContain("dist");
     expect(merged.workspace?.ignoreDir).toContain("node_modules");
     expect(merged.workspace?.ignoreDir).toContain(".git");
 
@@ -363,36 +363,6 @@ describe("config module", () => {
 
         const mergedWithFile = mergeConfigs({}, {}, annFile);
         expect(mergedWithFile.workspace?.library).toContain(expectedNorm);
-      } finally {
-        fs.rmSync(tempDir, { recursive: true, force: true });
-      }
-    });
-
-    it("automatically excludes tool files when checking a tool directory without cliIgnore", () => {
-      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "nanos-tool-dir-"));
-      try {
-        fs.writeFileSync(path.join(tempDir, "main.lua"), "-- tool entry");
-        fs.mkdirSync(path.join(tempDir, "bin"), { recursive: true });
-        const binName =
-          process.platform === "win32" ? "lua-language-server.exe" : "lua-language-server";
-        fs.writeFileSync(path.join(tempDir, "bin", binName), "fake binary");
-
-        const dummyAnnotations = path.join(tempDir, "annotations.lua");
-        fs.writeFileSync(dummyAnnotations, "-- dummy annotations");
-
-        const resolved = resolveWorkspaceConfig(tempDir, undefined, {
-          annotationsPath: dummyAnnotations,
-        });
-
-        expect(resolved.isTemp).toBe(true);
-        const writtenConfig = JSON.parse(
-          fs.readFileSync(resolved.configPath, "utf-8"),
-        ) as LuaRCConfig;
-        expect(writtenConfig.files?.exclude).toContain("main.lua");
-        expect(writtenConfig.files?.exclude).toContain("**/main.lua");
-        expect(writtenConfig.files?.exclude).toContain("debugger.lua");
-
-        fs.unlinkSync(resolved.configPath);
       } finally {
         fs.rmSync(tempDir, { recursive: true, force: true });
       }

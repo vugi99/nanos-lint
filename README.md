@@ -14,12 +14,12 @@ A dedicated, fast linter and type-checker for **[nanos world](https://nanos-worl
 ## Features
 
 - **Realm-aware diagnostics**: `Server/`, `Client/` and `Shared/` are checked against their real execution context, so cross-realm API misuse and client/server global leakage fail the build instead of crashing at runtime.
-- **Accurate nanos world Type Checking**: Bundles verified nanos world API annotations (Lua 5.4.9).
+- **Accurate nanos world Type Checking**: Downloads and caches nanos world API annotations (Lua 5.4.9).
 - **Zero-Install Local CLI**: Run directly via `npx nanos-lint [path]` without installing anything.
 - **Native GitHub Action**: Use `vugi99/nanos-lint` directly in CI workflows with inline GitHub PR annotations.
 - **Workspace Config Merging**: Fully respects local `.luarc.json` files, merging your project globals and disabled diagnostics on top of the nanos API.
 - **Cross-Platform**: Works on **Windows x64**, **Linux (x64, arm64)**, and **macOS (Apple Silicon arm64, Intel x64)**. Automatically downloads and caches platform LuaLS binaries, defaulting to the latest LuaLS release and falling back to 3.19.4 when offline.
-- **Modern Node.js Runtime**: Built targeting Node.js (>= 22) with zero runtime dependencies.
+- **Modern Node.js Runtime**: Built targeting Node.js (>= 22).
 
 ---
 
@@ -76,10 +76,9 @@ nanos-lint check Packages/events --offline
 ```
 
 For `latest`, offline mode selects the highest usable cached version (numeric tag order)
-and reports it, then tries a bundled binary or PATH. `LUALS_BIN` overrides discovery.
+and reports it, then tries `PATH`. `LUALS_BIN` overrides discovery.
 Pinned versions require a matching cache or local executable. Custom annotations
-(`--annotations` or `NANOS_ANNOTATIONS_PATH`), bundled annotations, and valid stale
-cached annotations work offline. `warmup --offline` verifies local assets without
+(`--annotations` or `NANOS_ANNOTATIONS_PATH`) and valid stale cached annotations work offline. `warmup --offline` verifies local assets without
 downloading them. Missing assets fail with provisioning instructions.
 The flag controls nanos-lint; npm/npx may access the registry before it starts. Use
 a preinstalled executable or npm's own `--offline` with an already cached package.

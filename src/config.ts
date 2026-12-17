@@ -25,19 +25,14 @@ export function getPackageRoot(): string {
   return path.resolve(__dirname, "..");
 }
 
-/** Resolves the default annotations path from environment variable, bundled file, or user cache. */
+/** Resolves the default annotations path from environment variable or user cache. */
 export function getDefaultAnnotationsPath(): string {
   // 1. Env variable
   const envPath = process.env.NANOS_ANNOTATIONS_PATH || process.env.NANOS_ANNOTATIONS;
   if (envPath && fs.existsSync(envPath)) {
     return path.resolve(envPath);
   }
-  // 2. Bundled with package (release distribution)
-  const bundled = path.join(getPackageRoot(), "annotations.lua");
-  if (fs.existsSync(bundled)) {
-    return bundled;
-  }
-  // 3. User cache
+  // 2. User cache
   return path.join(systemPaths.cache, "annotations", "annotations.lua");
 }
 
@@ -283,19 +278,7 @@ export function mergeConfigs(
   const baseFilesExclude = base.files?.exclude ?? [];
   const overrideFilesExclude = override.files?.exclude ?? [];
 
-  const defaultIgnore = [
-    ".git",
-    ".vscode",
-    ".nanos-lint",
-    "node_modules",
-    "dist",
-    "bin",
-    "vendor",
-    "script",
-    "meta",
-    "locale",
-    "log",
-  ];
+  const defaultIgnore = [".git", ".vscode", ".nanos-lint", "node_modules", "dist", "vendor"];
   const baseIgnore = base.workspace?.ignoreDir ?? defaultIgnore;
   const overrideIgnore = override.workspace?.ignoreDir ?? [];
 
@@ -436,29 +419,6 @@ export function buildWorkspaceConfig(
     dependencyLibraries: options?.dependencyLibraries,
   });
   configurePackageRequire(merged, workspacePath, getPackageRoot());
-
-  // Only apply hardcoded tool directory exclusions when CLI ignore was NOT provided
-  if (!hasCliIgnore) {
-    const resolvedTarget = path.resolve(workspacePath);
-    const isToolDirectory =
-      fs.existsSync(path.join(resolvedTarget, "main.lua")) &&
-      (fs.existsSync(path.join(resolvedTarget, "bin", "lua-language-server.exe")) ||
-        fs.existsSync(path.join(resolvedTarget, "bin", "lua-language-server")));
-
-    if (isToolDirectory) {
-      merged.files = merged.files ?? {};
-      const existingExclude = merged.files.exclude ?? [];
-      merged.files.exclude = [
-        ...new Set([
-          ...existingExclude,
-          "main.lua",
-          "debugger.lua",
-          "**/main.lua",
-          "**/debugger.lua",
-        ]),
-      ];
-    }
-  }
 
   if (options?.unrequestedExclusions && options.unrequestedExclusions.length > 0) {
     merged.files = merged.files ?? {};

@@ -356,29 +356,6 @@ describe.skipIf(!isLiveTestsEnabled())("CLI entrypoint execution regression test
     }
   });
 
-  it("executes with no arguments inside a directory containing LuaLS without hanging", async () => {
-    // Regression test for issue where running `nanos-lint` with no arguments
-    // inside the release folder would hang analyzing LuaLS internal scripts
-    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "nanos-release-hang-test-"));
-    try {
-      // Mock LuaLS standalone layout
-      fs.writeFileSync(path.join(tempDir, "main.lua"), "-- dummy main.lua");
-      fs.mkdirSync(path.join(tempDir, "bin"), { recursive: true });
-      fs.writeFileSync(path.join(tempDir, "bin", "lua-language-server.exe"), "");
-      fs.mkdirSync(path.join(tempDir, "script"), { recursive: true });
-      fs.writeFileSync(path.join(tempDir, "script", "dummy.lua"), "-- dummy script");
-
-      const { stdout } = await execFileAsync(process.execPath, [distCli], {
-        cwd: tempDir,
-        timeout: 10000,
-      });
-
-      expect(stdout).toContain("Diagnosis completed, no problems found");
-    } finally {
-      fs.rmSync(tempDir, { recursive: true, force: true });
-    }
-  }, 15000);
-
   it("executes with --ignore pattern matching (myfolder/hello-*.lua)", async () => {
     const fixtureDir = path.join(rootDir, "tests", "fixtures", "ignore_test");
     try {
@@ -431,11 +408,11 @@ describe.skipIf(!isLiveTestsEnabled())("CLI entrypoint execution regression test
   it("preserves default ignore rules when --ignore is passed", async () => {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "nanos-default-ignore-preserved-test-"));
     try {
-      // Create a file inside `script/` which is in defaultIgnore
-      fs.mkdirSync(path.join(tempDir, "script"), { recursive: true });
-      fs.writeFileSync(path.join(tempDir, "script", "broken.lua"), "function invalid(");
+      // Create a file inside `vendor/` which is in defaultIgnore
+      fs.mkdirSync(path.join(tempDir, "vendor"), { recursive: true });
+      fs.writeFileSync(path.join(tempDir, "vendor", "broken.lua"), "function invalid(");
 
-      // 1. Without --ignore, defaultIgnore ignores `script/`, so 0 problems found
+      // 1. Without --ignore, defaultIgnore ignores `vendor/`, so 0 problems found
       const { stdout: stdoutDefault } = await execFileAsync(process.execPath, [
         distCli,
         "check",
@@ -443,7 +420,7 @@ describe.skipIf(!isLiveTestsEnabled())("CLI entrypoint execution regression test
       ]);
       expect(stdoutDefault).toContain("Diagnosis completed, no problems found");
 
-      // 2. With --ignore, default structural exclusions remain active, so `script/broken.lua` is still ignored
+      // 2. With --ignore, default structural exclusions remain active, so `vendor/broken.lua` is still ignored
       const { stdout: stdoutIgnore } = await execFileAsync(process.execPath, [
         distCli,
         "check",

@@ -9,12 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Removed the zero-dependency bundling requirement now that `nanos-lint` is distributed strictly via npm: moved `commander`, `env-paths`, `glob`, and `jsonc-parser` from `devDependencies` to `dependencies`, removed `deps.alwaysBundle`, `deps.onlyBundle`, and the `jsonc-parser` alias from `tsdown.config.ts`, and replaced the `tsdown-bundle-boundary` rule in `.dependency-cruiser.cjs` with `not-to-dev-dep`.
 - Replaced ESLint (`eslint`, `@eslint/js`, `typescript-eslint`, `@typescript-eslint/eslint-plugin`, `@typescript-eslint/parser`, `eslint-config-prettier`) with `oxlint` and `oxlint-tsgolint` (`typeAware: true`) in `.oxlintrc.json`, porting the previous rules, overrides, and custom `local/no-empty-catch` rule (via `scripts/oxlint-local-plugin.mjs`), and replacing inline `eslint-disable-next-line` comments with `oxlint-disable-next-line` (`respectEslintDisableDirectives: false`). Kept `tsc --noEmit` and `dependency-cruiser`, and removed the now-unneeded `typescript >= 6.1.0` ignore rule from `.github/dependabot.yml`.
 - Replaced Prettier (`prettier`) with `oxfmt` in `.oxfmtrc.json`, migrating options and ignore patterns from `.prettierrc.json` and `.prettierignore`, and updating `prettier-ignore` to `oxfmt-ignore`. Net `node_modules` count dropped by 79 packages (86 removed, 7 added).
 - Local before/after wall-clock timings (warm run, including `npm` startup overhead): `npm run format:check` dropped from 2.46s to 0.16s (~17ms tool-reported, ~15.5× faster; cold 2.79s → 0.19s); `npm run lint` dropped from 5.07s to 0.61s (~478ms tool-reported, ~8.4× faster; cold 5.15s → 0.61s).
 
 ### Removed
 
+- Removed legacy runtime lookups for packaged-build assets (`annotations.lua` and `bin/lua-language-server` under the package root) in `src/annotations.ts`, `src/config.ts`, `src/luals/cache.ts`, `src/luals/offline.ts`, and `src/luals/runner.ts`, the `isToolDirectory` exclusion heuristic in `src/config.ts`, and the LuaLS-layout directory ignores (`bin`, `script`, `meta`, `locale`, `log`) from `templates/.luarc.json` and `src/config.ts`, along with `tests/integration/offline-bundle.test.ts` and the corresponding unit tests.
 - Dropped full pre-packaged standalone release builds (`nanos-lint-<version>-<platform>.{zip,tar.gz}` and `SHA256SUMS`), along with `scripts/package-release.ts`, `scripts/packaging/`, `tests/packaging/`, and their coverage entries and release workflow step. Because nanos world is in alpha and its API annotations are updated regularly, pre-packaged builds quickly become outdated; for offline usage, install globally (`npm install -g nanos-lint`), warm the cache (`nanos-lint warmup`), and run with `--offline`.
 - Removed legacy `eslint.config.mjs`, `.prettierrc.json`, and `.prettierignore` configuration files.
 

@@ -22,19 +22,7 @@
   },
   "workspace": {
     "checkThirdParty": false,
-    "ignoreDir": [
-      ".git",
-      ".vscode",
-      ".nanos-lint",
-      "node_modules",
-      "dist",
-      "bin",
-      "vendor",
-      "script",
-      "meta",
-      "locale",
-      "log"
-    ],
+    "ignoreDir": [".git", ".vscode", ".nanos-lint", "node_modules", "dist", "vendor"],
     "library": []
   },
   "files": {

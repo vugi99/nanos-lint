@@ -2,7 +2,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { systemPaths } from "../paths.js";
 import { logger } from "../logger.js";
-import { getPackageRoot } from "../config.js";
 import { FALLBACK_LUALS_VERSION, sanitizeLuaLSVersion } from "./version.js";
 import { getPlatformInfo } from "./platform.js";
 import { isBinaryValid, rethrowLuaLSPermissionError } from "./validation.js";
@@ -231,7 +230,7 @@ export function cleanupOldCachedLuaLSVersions(
 
 /**
  * Locates an existing, valid LuaLS directory for the specified version in the
- * primary cache (`baseCacheDir`) or the package root.
+ * primary cache (`baseCacheDir`).
  */
 export function findExistingLuaLSDir(
   version: string,
@@ -254,13 +253,6 @@ export function findExistingLuaLSDir(
         `[luals] Error checking primary LuaLS cache marker at ${primaryMarker}: ${err instanceof Error ? err.message : String(err)}`,
       );
     }
-  }
-
-  // 2. Package bundled root (release distributions)
-  const pkgRoot = getPackageRoot();
-  const pkgBin = path.join(pkgRoot, info.binaryRelativePath);
-  if (fs.existsSync(pkgBin) && isBinaryValid(pkgBin)) {
-    return pkgRoot;
   }
 
   return null;

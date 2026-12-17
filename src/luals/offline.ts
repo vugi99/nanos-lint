@@ -1,13 +1,11 @@
-import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { getPackageRoot } from "../config.js";
 import { LuaLSError } from "../errors.js";
 import { logger } from "../logger.js";
 import { getBaseLuaLSCacheDir, getCacheDir, listCachedLuaLSVersions } from "./cache.js";
 import { getPlatformInfo } from "./platform.js";
 import { assertValidLuaLSBinary, rethrowLuaLSPermissionError } from "./validation.js";
-import { FALLBACK_LUALS_VERSION, sanitizeLuaLSVersion } from "./version.js";
+import { sanitizeLuaLSVersion } from "./version.js";
 
 /** Validates an explicit local executable and checks a requested version against its output. */
 export function validateOfflineBinary(binary: string, version: string): string {
@@ -41,13 +39,6 @@ export function resolveOfflineLuaLS(version: string, cacheDir = getBaseLuaLSCach
   if (selected) {
     logger.info(`[luals] Offline: using cached LuaLS ${selected}.`);
     return path.join(getCacheDir(selected, cacheDir), getPlatformInfo(selected).binaryRelativePath);
-  }
-  const bundled = path.join(
-    getPackageRoot(),
-    getPlatformInfo(FALLBACK_LUALS_VERSION).binaryRelativePath,
-  );
-  if (fs.existsSync(bundled)) {
-    return validateOfflineBinary(bundled, requested);
   }
   try {
     const output = execFileSync(

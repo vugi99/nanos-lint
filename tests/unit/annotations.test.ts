@@ -835,23 +835,6 @@ describe("annotations management and date-based caching", () => {
       }
     });
 
-    it("returns bundled annotations when annotations.lua exists in package root", async () => {
-      const root = path.join(tempBaseDir, "mock-root");
-      fs.mkdirSync(root, { recursive: true });
-      const fakeBundled = path.join(root, "annotations.lua");
-      fs.writeFileSync(fakeBundled, "---@meta\n-- nanos world annotations\n" + " ".repeat(1200));
-
-      const configModule = await import("../../src/config.js");
-      const rootSpy = vi.spyOn(configModule, "getPackageRoot").mockReturnValue(root);
-
-      try {
-        const resolved = await resolveAnnotations();
-        expect(resolved).toBe(fakeBundled);
-      } finally {
-        rootSpy.mockRestore();
-      }
-    });
-
     it("rejects annotations download early when content-length exceeds limit (Issue #30)", async () => {
       expect(MAX_ANNOTATIONS_SIZE_BYTES).toBe(10 * 1024 * 1024);
       expect(MAX_COMMIT_JSON_SIZE_BYTES).toBe(1024 * 1024);
