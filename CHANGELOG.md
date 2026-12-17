@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Updated the pinned fallback LuaLS version (`FALLBACK_LUALS_VERSION` and release packager fallback) from `3.19.1` to `3.19.4`.
+- Updated transitive development dependencies in `package-lock.json`: `cross-spawn` from `7.0.6` to `7.1.2` (#99) and `vite` from `8.4.0` to `8.4.4` (#101), alongside `glob` (`15.0.3`, superseding #96) and `minimatch` (`11.0.12`, superseding #97).
 
 ## [3.6.1] - 2026-11-11
 
