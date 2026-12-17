@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
+import { parseSync, type Comment } from "oxc-parser";
 import { globSync } from "glob";
 
 interface DocstringException {
@@ -36,82 +36,122 @@ interface FileDocStats {
   exceptionReason?: string;
 }
 
-function hasJSDocComment(node: ts.Node, sourceText: string): boolean {
-  const ranges = ts.getLeadingCommentRanges(sourceText, node.getFullStart()) ?? [];
-  for (const range of ranges) {
-    if (range.kind === ts.SyntaxKind.MultiLineCommentTrivia) {
-      const comment = sourceText.slice(range.pos, range.end);
-      if (comment.startsWith("/**") && comment.endsWith("*/")) {
-        return true;
-      }
+interface AstNode {
+  type: string;
+  start: number;
+  end: number;
+  [key: string]: unknown;
+}
+
+function isAstNode(value: unknown): value is AstNode {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as { type?: unknown }).type === "string"
+  );
+}
+
+function hasJSDocBefore(pos: number, comments: Comment[], sourceText: string): boolean {
+  let cursor = pos;
+  for (let i = comments.length - 1; i >= 0; i--) {
+    const comment = comments[i]!;
+    if (comment.end > cursor) continue;
+    const gap = sourceText.slice(comment.end, cursor);
+    if (gap.trim().length > 0) break;
+    if (
+      comment.type === "Block" &&
+      sourceText.slice(comment.start, comment.end).startsWith("/**")
+    ) {
+      return true;
     }
+    cursor = comment.start;
   }
   return false;
 }
 
 export function analyzeDocstringCoverage(filePath: string, content: string): FileDocStats {
-  const sourceFile = ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest, true);
+  const { program, comments } = parseSync(filePath, content);
   const functions: FunctionInfo[] = [];
 
-  function getLine(pos: number): number {
-    return sourceFile.getLineAndCharacterOfPosition(pos).line + 1;
+  const lineStarts = [0];
+  for (let i = 0; i < content.length; i++) {
+    if (content[i] === "\n") lineStarts.push(i + 1);
   }
 
-  function visit(node: ts.Node) {
-    // 1. Function Declarations (e.g. function foo() {})
-    if (ts.isFunctionDeclaration(node)) {
-      const name = node.name ? node.name.text : "<anonymous_function>";
-      const hasDoc = hasJSDocComment(node, content);
-      functions.push({
-        name,
-        line: getLine(node.getStart(sourceFile)),
-        hasDoc,
-      });
+  function getLine(pos: number): number {
+    let low = 0;
+    let high = lineStarts.length - 1;
+    while (low <= high) {
+      const mid = Math.floor((low + high) / 2);
+      if (lineStarts[mid]! <= pos) low = mid + 1;
+      else high = mid - 1;
+    }
+    return high + 1;
+  }
+
+  function nodeName(node: unknown, fallback: string): string {
+    if (!isAstNode(node)) return fallback;
+    if (node.type === "Identifier" && typeof node.name === "string") return node.name;
+    return content.slice(node.start, node.end) || fallback;
+  }
+
+  function visit(node: AstNode, isTopLevel: boolean, exportStart?: number) {
+    if (node.type === "ExportNamedDeclaration" || node.type === "ExportDefaultDeclaration") {
+      if (isAstNode(node.declaration)) {
+        visit(node.declaration, isTopLevel, node.start);
+      }
+      return;
     }
 
-    // 2. Variable Statements with arrow functions / function expressions
-    // Top-level or exported
-    else if (ts.isVariableStatement(node)) {
-      const isTopLevel = node.parent === sourceFile;
-      const isExported = Boolean(
-        node.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword),
-      );
-
-      if (isTopLevel || isExported) {
-        for (const decl of node.declarationList.declarations) {
-          if (
-            decl.initializer &&
-            (ts.isArrowFunction(decl.initializer) || ts.isFunctionExpression(decl.initializer))
-          ) {
-            const name = ts.isIdentifier(decl.name)
-              ? decl.name.text
-              : decl.name.getText(sourceFile);
-            const hasDoc = hasJSDocComment(node, content) || hasJSDocComment(decl, content);
-            functions.push({
-              name,
-              line: getLine(decl.getStart(sourceFile)),
-              hasDoc,
-            });
-          }
+    if (node.type === "FunctionDeclaration") {
+      const start = exportStart ?? node.start;
+      functions.push({
+        name: nodeName(node.id, "<anonymous_function>"),
+        line: getLine(node.start),
+        hasDoc:
+          hasJSDocBefore(start, comments, content) || hasJSDocBefore(node.start, comments, content),
+      });
+    } else if (node.type === "VariableDeclaration" && (isTopLevel || exportStart !== undefined)) {
+      const declarations = Array.isArray(node.declarations) ? node.declarations : [];
+      const stmtStart = exportStart ?? node.start;
+      for (const decl of declarations) {
+        if (!isAstNode(decl) || !isAstNode(decl.init)) continue;
+        if (
+          decl.init.type === "ArrowFunctionExpression" ||
+          decl.init.type === "FunctionExpression"
+        ) {
+          functions.push({
+            name: nodeName(decl.id, "<anonymous_function>"),
+            line: getLine(decl.start),
+            hasDoc:
+              hasJSDocBefore(stmtStart, comments, content) ||
+              hasJSDocBefore(decl.start, comments, content),
+          });
         }
       }
-    }
-
-    // 3. Class Method Declarations
-    else if (ts.isMethodDeclaration(node)) {
-      const name = node.name ? node.name.getText(sourceFile) : "<anonymous_method>";
-      const hasDoc = hasJSDocComment(node, content);
+    } else if (node.type === "MethodDefinition" && node.kind !== "constructor") {
       functions.push({
-        name,
-        line: getLine(node.getStart(sourceFile)),
-        hasDoc,
+        name: nodeName(node.key, "<anonymous_method>"),
+        line: getLine(node.start),
+        hasDoc: hasJSDocBefore(node.start, comments, content),
       });
     }
 
-    ts.forEachChild(node, visit);
+    for (const [key, value] of Object.entries(node)) {
+      if (key === "type" || key === "start" || key === "end") continue;
+      if (Array.isArray(value)) {
+        for (const item of value) {
+          if (isAstNode(item)) visit(item, false);
+        }
+      } else if (isAstNode(value)) {
+        visit(value, false);
+      }
+    }
   }
 
-  visit(sourceFile);
+  for (const stmt of program.body) {
+    visit(stmt as unknown as AstNode, true);
+  }
 
   const totalFunctions = functions.length;
   const documentedFunctions = functions.filter((f) => f.hasDoc).length;

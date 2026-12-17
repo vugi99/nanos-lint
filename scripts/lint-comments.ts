@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
+import { parseSync } from "oxc-parser";
 import { globSync } from "glob";
 
 interface CommentGateException {
@@ -53,57 +53,23 @@ export function analyzeCommentDensity(filePath: string, content: string): FileCo
     return high + 1; // 1-indexed line number
   }
 
-  const sourceFile = ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest, true);
+  const { comments } = parseSync(filePath, content);
 
   const linesWithComments = new Set<number>();
-  const seenRanges = new Set<string>();
-
-  function collectComments(node: ts.Node) {
-    const leading = ts.getLeadingCommentRanges(content, node.getFullStart());
-    if (leading) {
-      for (const r of leading) {
-        const key = `${r.pos}:${r.end}`;
-        if (!seenRanges.has(key)) {
-          seenRanges.add(key);
-          const startLine = getLineNumber(r.pos);
-          const endLine = getLineNumber(Math.max(r.pos, r.end - 1));
-          for (let l = startLine; l <= endLine; l++) {
-            linesWithComments.add(l);
-          }
-        }
-      }
+  for (const c of comments) {
+    const startLine = getLineNumber(c.start);
+    const endLine = getLineNumber(Math.max(c.start, c.end - 1));
+    for (let l = startLine; l <= endLine; l++) {
+      linesWithComments.add(l);
     }
-    const trailing = ts.getTrailingCommentRanges(content, node.getEnd());
-    if (trailing) {
-      for (const r of trailing) {
-        const key = `${r.pos}:${r.end}`;
-        if (!seenRanges.has(key)) {
-          seenRanges.add(key);
-          const startLine = getLineNumber(r.pos);
-          const endLine = getLineNumber(Math.max(r.pos, r.end - 1));
-          for (let l = startLine; l <= endLine; l++) {
-            linesWithComments.add(l);
-          }
-        }
-      }
-    }
-    ts.forEachChild(node, collectComments);
   }
 
-  collectComments(sourceFile);
-
-  // Replace all comment ranges with whitespace of identical length
+  // Replace all comment ranges with whitespace of identical length.
   let blanked = content;
-  const sortedRanges = Array.from(seenRanges)
-    .map((k) => {
-      const [p, e] = k.split(":").map(Number);
-      return { pos: p!, end: e! };
-    })
-    .sort((a, b) => b.pos - a.pos);
-
+  const sortedRanges = [...comments].sort((a, b) => b.start - a.start);
   for (const r of sortedRanges) {
-    const len = r.end - r.pos;
-    blanked = blanked.slice(0, r.pos) + " ".repeat(len) + blanked.slice(r.end);
+    const len = r.end - r.start;
+    blanked = blanked.slice(0, r.start) + " ".repeat(len) + blanked.slice(r.end);
   }
 
   const blankedLines = blanked.split("\n");

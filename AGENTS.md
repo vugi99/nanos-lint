@@ -9,7 +9,7 @@ This document outlines the architectural principles, codebase structure, develop
 `nanos-lint` is a dedicated linter and type-checker for **nanos world** Lua scripts (Lua 5.4.9), powered by the **Lua Language Server (LuaLS)**.
 
 - **Runtime**: Node.js (>=22)
-- **Language**: TypeScript 6 (ES2022 / NodeNext modules)
+- **Language**: TypeScript 7 (ES2022 / NodeNext modules)
 - **Bundler**: `tsdown` 0.23 (powered by Rolldown, compiles `src/` to `dist/` targeting Node.js 22 with runtime dependencies kept external)
 - **Testing**: `vitest` 5 (unit tests and live LuaLS integration tests)
 - **Linting & Formatting**: `oxlint` (`.oxlintrc.json` with `oxlint-tsgolint` type-aware linting and `scripts/oxlint-local-plugin.mjs`) and `oxfmt` (`.oxfmtrc.json`)
