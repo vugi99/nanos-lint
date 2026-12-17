@@ -573,6 +573,27 @@ Notes:
 - Mirrors inherit the realm of the script they come from: an export of a dependency `Server/` script is only visible to `--realm server` passes.
 - Generated files live in a temporary directory that is removed after the run; dependency sources are never modified.
 
+### Multi-Return Validators and Type Guards
+
+LuaLS narrows each declared local independently, so guarding one return value (`if not count then return err end`) does not narrow sibling return values (`projection`), and `math.type(v) ~= "integer"` is not treated as a narrowing predicate.
+
+Use `---@cast` immediately after the guard to narrow guaranteed values without suppressing genuine `need-check-nil` warnings on optional fields:
+
+```lua
+local count, projection, err = Validate()
+if not count then
+    return err
+end
+---@cast projection table<integer, integer>
+
+if math.type(source_slot) ~= "integer" then
+    return "invalid slot"
+end
+---@cast source_slot integer
+```
+
+For simple nil checks on a single variable, `if not source_slot then ... end` narrows natively in LuaLS without `---@cast`.
+
 ### File Counting and Glob Semantics
 
 The `N files checked` figure is produced by matching `workspace.ignoreDir` and `files.exclude` with the bundled `glob` engine. The v3.0.0 contract is:

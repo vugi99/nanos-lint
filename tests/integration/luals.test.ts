@@ -140,6 +140,28 @@ describe.skipIf(!isLiveTestsEnabled())("LuaLS live integration tests", () => {
     }
   });
 
+  it("pins Issue #86 multi-return and math.type narrowing behavior", async () => {
+    const file = path.join(failDir, "issue86_regression.lua");
+    const resolved = resolveWorkspaceConfig(file);
+    try {
+      const result = await runLuaLSCheck(file, resolved.configPath, {
+        path: file,
+        checklevel: "Warning",
+      });
+      expect(result.passed).toBe(false);
+
+      const allDiags = Object.values(result.diagnostics).flat();
+      const nilDiags = allDiags.filter((d) => d.code === "need-check-nil");
+      const mismatchDiags = allDiags.filter((d) => d.code === "param-type-mismatch");
+      expect(nilDiags.length).toBe(2);
+      expect(mismatchDiags.length).toBe(1);
+    } finally {
+      if (resolved.isTemp && fs.existsSync(resolved.configPath)) {
+        fs.unlinkSync(resolved.configPath);
+      }
+    }
+  });
+
   it("respects workspace .luarc.json diagnostic overrides with negative control and BOM support", async () => {
     const tempWorkspace = path.join(os.tmpdir(), `nanos-override-test-${Date.now()}`);
     fs.mkdirSync(tempWorkspace, { recursive: true });
