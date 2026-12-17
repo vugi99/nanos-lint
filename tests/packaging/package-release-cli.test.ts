@@ -41,21 +41,21 @@ describe("package-release CLI helpers", () => {
       expect(ver).toBe("3.19.2");
     });
 
-    it("falls back to default 3.19.1 when GitHub API responds with non-ok status", async () => {
+    it("falls back to default 3.19.4 when GitHub API responds with non-ok status", async () => {
       globalThis.fetch = vi.fn().mockResolvedValue({
         ok: false,
         status: 404,
       } as Response);
 
       const ver = await resolveLuaLSReleaseVersion();
-      expect(ver).toBe("3.19.1");
+      expect(ver).toBe("3.19.4");
     });
 
-    it("falls back to default 3.19.1 when network throws", async () => {
+    it("falls back to default 3.19.4 when network throws", async () => {
       globalThis.fetch = vi.fn().mockRejectedValue(new Error("network error"));
 
       const ver = await resolveLuaLSReleaseVersion();
-      expect(ver).toBe("3.19.1");
+      expect(ver).toBe("3.19.4");
     });
   });
 

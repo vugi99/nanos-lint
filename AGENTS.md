@@ -8,9 +8,9 @@ This document outlines the architectural principles, codebase structure, develop
 
 `nanos-lint` is a dedicated linter and type-checker for **nanos world** Lua scripts (Lua 5.4.9), powered by the **Lua Language Server (LuaLS)**.
 
-- **Runtime**: Node.js (>=24)
+- **Runtime**: Node.js (>=22)
 - **Language**: TypeScript 6 (ES2022 / NodeNext modules)
-- **Bundler**: `tsdown` 0.23 (powered by Rolldown, compiles `src/` to a standalone `dist/` targeting Node.js 24 with zero runtime dependencies)
+- **Bundler**: `tsdown` 0.23 (powered by Rolldown, compiles `src/` to a standalone `dist/` targeting Node.js 22 with zero runtime dependencies)
 - **Testing**: `vitest` 5 (unit tests and live LuaLS integration tests)
 - **Linting & Code Quality**: `eslint` 10 (flat config `eslint.config.mjs` with `typescript-eslint`)
 - **API Definitions**: Upstream repository `https://github.com/nanos-world/vscode-extension` (`docgen-output` branch), loaded via bundled `annotations.lua` or dynamic date-based user cache

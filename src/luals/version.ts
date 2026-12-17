@@ -2,7 +2,7 @@ import { logger } from "../logger.js";
 import { LuaLSError } from "../errors.js";
 import { guardedFetch } from "../download-guard.js";
 
-export const FALLBACK_LUALS_VERSION = "3.19.1";
+export const FALLBACK_LUALS_VERSION = "3.19.4";
 export const DEFAULT_LUALS_VERSION = "latest";
 
 /** Characters accepted in a safe LuaLS version tag. */

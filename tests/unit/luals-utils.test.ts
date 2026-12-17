@@ -144,7 +144,7 @@ describe("luals utilities", () => {
 
     it("counts lua files in directory correctly", () => {
       const passDir = path.resolve(__dirname, "../../tests/pass");
-      expect(countCheckedFiles(passDir)).toBe(3);
+      expect(countCheckedFiles(passDir)).toBe(4);
     });
 
     it("returns 0 for non-existent path", () => {
