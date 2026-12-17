@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Updated the pinned fallback LuaLS version (`FALLBACK_LUALS_VERSION` and release packager fallback) from `3.19.1` to `3.19.4`.
-- Updated transitive development dependencies in `package-lock.json`: `cross-spawn` from `7.0.6` to `7.1.2` (#99) and `vite` from `8.4.0` to `8.4.4` (#101), alongside `glob` (`15.0.3`, superseding #96) and `minimatch` (`11.0.12`, superseding #97).
+- Updated development and workflow dependencies since `3.6.1`: `@types/node` from 26.6.6 to 26.6.12, `@typescript-eslint/eslint-plugin`, `@typescript-eslint/parser` and `typescript-eslint` from 8.72.1 to 8.75.0, `@vitest/coverage-v8` and `vitest` from 5.1.0 to 5.1.2, `dependency-cruiser` from 18.7.2 to 18.9.1, `eslint` from 10.14.0 to 10.17.0, `eslint-config-prettier` from 10.1.8 to 10.2.0, `glob` from 14.0.4 to 15.0.3 (major, superseding #96), `prettier` from 3.9.10 to 3.10.2, `tsdown` from 0.23.7 to 0.23.10, transitive dependencies `cross-spawn` from 7.0.6 to 7.1.2 (#99), `minimatch` from 11.0.5 to 11.0.12 (superseding #97) and `vite` from 8.3.6 to 8.4.4 (#101), and GitHub Action `softprops/action-gh-release` in `.github/workflows/release.yml` (`8a0cd65` to `88b7839`, v3) (#93, #94, #95, #98, #100).
 
 ## [3.6.1] - 2026-11-11
 
