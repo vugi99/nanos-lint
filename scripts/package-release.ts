@@ -54,7 +54,7 @@ export async function resolveLuaLSReleaseVersion(token?: string): Promise<string
       `[release] Failed to query latest LuaLS release from GitHub: ${err instanceof Error ? err.message : String(err)}`,
     );
   }
-  return "3.19.1";
+  return "3.19.4";
 }
 
 export async function resolveAndPinAnnotations(destPath: string): Promise<string> {

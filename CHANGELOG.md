@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added regression fixtures (`tests/fail/issue86_regression.lua`, `tests/pass/multi_return_cast.lua`) and a live LuaLS integration test pinning multi-return validator and `math.type` narrowing behavior (#86).
 - Documented the `---@cast` annotation workaround for multi-return validators and `math.type` guards in `README.md` (#86).
 
+### Changed
+
+- Updated the pinned fallback LuaLS version (`FALLBACK_LUALS_VERSION` and release packager fallback) from `3.19.1` to `3.19.4`.
+
 ## [3.6.1] - 2026-11-11
 
 ### Added

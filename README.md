@@ -18,7 +18,7 @@ A dedicated, fast linter and type-checker for **[nanos world](https://nanos-worl
 - **Zero-Install Local CLI**: Run directly via `npx nanos-lint [path]` without installing anything.
 - **Native GitHub Action**: Use `vugi99/nanos-lint` directly in CI workflows with inline GitHub PR annotations.
 - **Workspace Config Merging**: Fully respects local `.luarc.json` files, merging your project globals and disabled diagnostics on top of the nanos API.
-- **Cross-Platform**: Works on **Windows x64**, **Linux (x64, arm64)**, and **macOS (Apple Silicon arm64, Intel x64)**. Automatically downloads and caches platform LuaLS binaries, defaulting to the latest LuaLS release and falling back to 3.19.1 when offline.
+- **Cross-Platform**: Works on **Windows x64**, **Linux (x64, arm64)**, and **macOS (Apple Silicon arm64, Intel x64)**. Automatically downloads and caches platform LuaLS binaries, defaulting to the latest LuaLS release and falling back to 3.19.4 when offline.
 - **Modern Node.js Runtime**: Built targeting Node.js (>= 24) with zero runtime dependencies.
 
 ---
@@ -258,7 +258,7 @@ OPTIONS:
   --annotations=<path>     Path to custom annotations.lua file (applies to check, init --vendor, copy-annotations, and export-types --with-nanos)
   --format=<format>        Output format: pretty, json, github (default: pretty)
   --github                 Output in GitHub Actions format (shortcut for --format=github)
-  --luals-version=<ver>    Version of LuaLS to use (default: latest, falling back to 3.19.1 when offline)
+  --luals-version=<ver>    Version of LuaLS to use (default: latest, falling back to 3.19.4 when offline)
   --baseline <path>        Report and fail only on new diagnostics
   --write-baseline <path>  Record diagnostics and exit 0
   --baseline-strict        Also fail on stale entries (requires --baseline)
