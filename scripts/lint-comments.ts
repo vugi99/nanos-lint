@@ -1,7 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseSync } from "oxc-parser";
+import { API } from "typescript/sync";
+import type { Node } from "typescript/ast";
+import { getLeadingCommentRanges, getTrailingCommentRanges } from "typescript/ast/scanner";
 import { globSync } from "glob";
 
 interface CommentGateException {
@@ -30,7 +32,11 @@ interface FileCommentStats {
   exceptionReason?: string;
 }
 
-export function analyzeCommentDensity(filePath: string, content: string): FileCommentStats {
+export function analyzeCommentDensity(
+  filePath: string,
+  content: string,
+  api?: API,
+): FileCommentStats {
   const lineStarts = [0];
   for (let i = 0; i < content.length; i++) {
     if (content[i] === "\n") {
@@ -53,23 +59,65 @@ export function analyzeCommentDensity(filePath: string, content: string): FileCo
     return high + 1; // 1-indexed line number
   }
 
-  const { comments } = parseSync(filePath, content);
+  const ownsApi = !api;
+  const activeApi = api ?? new API();
+  const retained = activeApi.createSourceFile(filePath, content);
+  const sourceFile = retained.sourceFile;
 
   const linesWithComments = new Set<number>();
-  for (const c of comments) {
-    const startLine = getLineNumber(c.start);
-    const endLine = getLineNumber(Math.max(c.start, c.end - 1));
-    for (let l = startLine; l <= endLine; l++) {
-      linesWithComments.add(l);
+  const seenRanges = new Set<string>();
+
+  function collectComments(node: Node) {
+    const leading = getLeadingCommentRanges(content, node.getFullStart());
+    if (leading) {
+      for (const r of leading) {
+        const key = `${r.pos}:${r.end}`;
+        if (!seenRanges.has(key)) {
+          seenRanges.add(key);
+          const startLine = getLineNumber(r.pos);
+          const endLine = getLineNumber(Math.max(r.pos, r.end - 1));
+          for (let l = startLine; l <= endLine; l++) {
+            linesWithComments.add(l);
+          }
+        }
+      }
     }
+    const trailing = getTrailingCommentRanges(content, node.getEnd());
+    if (trailing) {
+      for (const r of trailing) {
+        const key = `${r.pos}:${r.end}`;
+        if (!seenRanges.has(key)) {
+          seenRanges.add(key);
+          const startLine = getLineNumber(r.pos);
+          const endLine = getLineNumber(Math.max(r.pos, r.end - 1));
+          for (let l = startLine; l <= endLine; l++) {
+            linesWithComments.add(l);
+          }
+        }
+      }
+    }
+    node.forEachChild(collectComments);
   }
 
-  // Replace all comment ranges with whitespace of identical length.
+  try {
+    collectComments(sourceFile);
+  } finally {
+    retained.dispose();
+    if (ownsApi) activeApi.close();
+  }
+
+  // Replace all comment ranges with whitespace of identical length
   let blanked = content;
-  const sortedRanges = [...comments].sort((a, b) => b.start - a.start);
+  const sortedRanges = Array.from(seenRanges)
+    .map((k) => {
+      const [p, e] = k.split(":").map(Number);
+      return { pos: p!, end: e! };
+    })
+    .sort((a, b) => b.pos - a.pos);
+
   for (const r of sortedRanges) {
-    const len = r.end - r.start;
-    blanked = blanked.slice(0, r.start) + " ".repeat(len) + blanked.slice(r.end);
+    const len = r.end - r.pos;
+    blanked = blanked.slice(0, r.pos) + " ".repeat(len) + blanked.slice(r.end);
   }
 
   const blankedLines = blanked.split("\n");
@@ -108,13 +156,18 @@ export function runCommentLint(): boolean {
   let failed = false;
   const analyzed: FileCommentStats[] = [];
 
-  for (const file of files) {
-    const content = fs.readFileSync(file, "utf-8");
-    const stats = analyzeCommentDensity(file, content);
-    analyzed.push(stats);
-    if (!stats.passed) {
-      failed = true;
+  const api = new API();
+  try {
+    for (const file of files) {
+      const content = fs.readFileSync(file, "utf-8");
+      const stats = analyzeCommentDensity(file, content, api);
+      analyzed.push(stats);
+      if (!stats.passed) {
+        failed = true;
+      }
     }
+  } finally {
+    api.close();
   }
 
   // Sort descending by density
