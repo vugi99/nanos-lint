@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-18
+
 ### Changed
 
 - Raised Vitest global coverage thresholds in `vitest.config.ts` to 90% statements, 95% functions, 83% branches, and 90% lines (from 85% / 88% / 74% / 85%), and raised per-file exception floors to the midpoint between their previous values and the new global thresholds (`src/luals/runner.ts`: 84/90/69/84, `src/luals/cache.ts`: 85/90/74/85, `src/luals/download.ts`: 78/90/67/78). Added unit tests in `tests/unit/luals-cache.test.ts`, `tests/unit/luals-runner.test.ts`, and `tests/unit/luals-download.test.ts` covering cache error handling, PATH fallback, corrupted-cache reporting, log/output cleanup, download stream errors, archive extraction validation, Windows PowerShell fallback, and concurrent promotion races.
