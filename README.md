@@ -186,7 +186,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Lint nanos world Lua scripts
-        uses: vugi99/nanos-lint@v3
+        uses: vugi99/nanos-lint@v4
         with:
           path: "."
           checklevel: "Warning"
@@ -296,7 +296,7 @@ The GitHub Action exposes the same options as `baseline`, `write-baseline`, and
 `baseline-strict` inputs:
 
 ```yaml
-- uses: vugi99/nanos-lint@v3
+- uses: vugi99/nanos-lint@v4
   with:
     baseline: .nanos-lint/baseline.json
     baseline-strict: "false"
