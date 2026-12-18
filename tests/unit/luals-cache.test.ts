@@ -9,12 +9,14 @@ import {
   writeLuaLSMetadata,
   listCachedLuaLSVersions,
   cleanupOldCachedLuaLSVersions,
+  findExistingLuaLSDir,
   fetchLatestLuaLSVersionFromGitHub,
   resolveLuaLSBinary,
   getPlatformInfo,
   FALLBACK_LUALS_VERSION,
   type LuaLSMetadata,
 } from "../../src/luals.js";
+import { listCachedLuaLSVersionDirs } from "../../src/luals/cache.js";
 import { isLiveTestsEnabled, seedCachedLuaLS } from "../helpers/live.js";
 
 const liveTestsEnabled = isLiveTestsEnabled();
@@ -56,6 +58,8 @@ describe("LuaLS weekly cache check and version management", () => {
       expect(getIsoWeek(new Date(2026, 0, 1))).toBe("2026-W01");
       // 2025-12-31 is Wednesday -> also part of 2026-W01
       expect(getIsoWeek(new Date(2025, 11, 31))).toBe("2026-W01");
+      // 2026-09-27 is Sunday -> dayNum maps 0 to 7, still 2026-W39
+      expect(getIsoWeek(new Date(2026, 8, 27))).toBe("2026-W39");
     });
   });
 
@@ -96,6 +100,57 @@ describe("LuaLS weekly cache check and version management", () => {
           path.join(blocker, "child"),
         );
       }).not.toThrow();
+    });
+
+    it("tolerates unlink failures when purging invalid or corrupted metadata", () => {
+      const metaPath = getLuaLSMetadataPath(tempBaseDir);
+      fs.writeFileSync(metaPath, JSON.stringify({ incomplete: true }), "utf-8");
+      const unlinkSpy = vi.spyOn(fs, "unlinkSync").mockImplementationOnce(() => {
+        throw new Error("unlink failed");
+      });
+      try {
+        expect(readLuaLSMetadata(tempBaseDir)).toBeNull();
+      } finally {
+        unlinkSpy.mockRestore();
+      }
+
+      fs.writeFileSync(metaPath, "{ invalid json", "utf-8");
+      const unlinkSpy2 = vi.spyOn(fs, "unlinkSync").mockImplementationOnce(() => {
+        throw new Error("unlink corrupted failed");
+      });
+      try {
+        expect(readLuaLSMetadata(tempBaseDir)).toBeNull();
+      } finally {
+        unlinkSpy2.mockRestore();
+      }
+    });
+
+    it("returns empty or null on non-permission filesystem errors in cache helpers", () => {
+      const notADir = path.join(tempBaseDir, "not-a-dir");
+      fs.writeFileSync(notADir, "file");
+      expect(listCachedLuaLSVersionDirs(notADir)).toEqual([]);
+      expect(listCachedLuaLSVersions(notADir)).toEqual([]);
+      expect(cleanupOldCachedLuaLSVersions("3.20.0", notADir)).toEqual([]);
+
+      const version = "3.19.4";
+      const info = getPlatformInfo(version);
+      const vDir = path.join(tempBaseDir, version);
+      const vBin = path.join(vDir, info.binaryRelativePath);
+      const marker = path.join(vDir, ".complete");
+      fs.mkdirSync(path.dirname(vBin), { recursive: true });
+      fs.writeFileSync(vBin, "bin");
+      fs.writeFileSync(marker, version);
+
+      const readSpy = vi.spyOn(fs, "readFileSync").mockImplementation((p) => {
+        if (String(p) === marker) throw new Error("EIO marker read");
+        throw new Error("unexpected read");
+      });
+      try {
+        expect(listCachedLuaLSVersions(tempBaseDir)).toEqual([]);
+        expect(findExistingLuaLSDir(version, tempBaseDir)).toBeNull();
+      } finally {
+        readSpy.mockRestore();
+      }
     });
   });
 
