@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Updated GitHub Action usage examples in `README.md` from `vugi99/nanos-lint@v3` to `vugi99/nanos-lint@v4`.
+- Updated dependencies in `package-lock.json` and workflow dependencies via Dependabot: `glob` from 15.0.3 to 15.0.5, `tsx` from 4.23.15 to 4.23.16, transitive dependencies `brace-expansion` from 5.0.12 to 5.1.4, `minimatch` from 11.0.12 to 11.0.13, and `path-scurry` from 4.1.0 to 4.1.2, and GitHub Action `softprops/action-gh-release` in `.github/workflows/release.yml` from 3.0.5 to 3.0.6 (`88b7839` to `76df9a0`, v3) (#104).
+
 ## [4.0.0] - 2026-12-18
 
 ### Changed
