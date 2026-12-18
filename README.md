@@ -479,7 +479,7 @@ Realm layout is preserved as top-level `Server/`, `Client/` and `Shared/` folder
 definition under `Server/` is not visible in a consumer's client realm pass, while `Shared/` and
 root-level definitions are visible everywhere. Nested definition paths are flattened with `__`
 (for example `src/server/combat.d.lua` becomes `Server/src__server__combat.d.lua`) so a definition
-never lands in a directory such as `meta` that downstream configurations ignore. Root-level
+never lands in a directory such as `vendor` or `dist` that downstream configurations ignore. Root-level
 definitions are emitted as shared files at the bundle root.
 
 `--with-nanos` also embeds the resolved nanos world annotations: a single root
@@ -589,7 +589,7 @@ For simple nil checks on a single variable, `if not source_slot then ... end` na
 
 ### File Counting and Glob Semantics
 
-The `N files checked` figure is produced by matching `workspace.ignoreDir` and `files.exclude` with the bundled `glob` engine. The v3.0.0 contract is:
+The `N files checked` figure is produced by matching `workspace.ignoreDir` and `files.exclude` with the `glob` package. The v3.0.0 contract is:
 
 - **Trailing slashes and `./` prefixes** are normalized (`vendor/` behaves like `vendor`), and `\` separators are converted to `/`.
 - **Wildcards** follow standard glob semantics (`*`, `**`, `?`, `[0-9]`, `{a,b}`), including inside `workspace.ignoreDir`.
