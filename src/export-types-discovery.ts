@@ -216,8 +216,8 @@ function stripRealmPrefix(relative: string, realm: ExportDefinitionRealm): strin
 
 /**
  * Flattens a relative definition path into a single file name. Nested directories must not
- * survive into the bundle: downstream configurations ignore directory names such as `meta`,
- * `vendor` or `dist` anywhere in a library, which would silently hide exported definitions.
+ * survive into the bundle: downstream configurations ignore directory names such as `vendor`
+ * or `dist` anywhere in a library, which would silently hide exported definitions.
  */
 function flattenDefinitionPath(relative: string): string {
   return relative.split("/").filter(Boolean).join("__");

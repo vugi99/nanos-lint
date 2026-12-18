@@ -53,19 +53,16 @@ module.exports = {
       },
     },
     {
-      name: "tsdown-bundle-boundary",
+      name: "not-to-dev-dep",
       severity: "error",
       comment:
-        "Modules in src/ must only import Node built-ins or whitelisted bundled packages (commander, jsonc-parser, env-paths, glob) and never dev tooling. (Transitive runtime dependencies are inlined by tsdown per tsdown.config.ts alwaysBundle).",
+        "Modules in src/ must only import Node built-ins or declared runtime dependencies and never devDependencies.",
       from: {
         path: "^src/",
       },
       to: {
-        dependencyTypes: ["npm", "npm-dev"],
-        pathNot: [
-          "^node_modules/(?:commander|jsonc-parser|env-paths|glob)(?:/|$)",
-          "^node_modules/@types/",
-        ],
+        dependencyTypes: ["npm-dev"],
+        pathNot: ["^node_modules/@types/"],
       },
     },
     {

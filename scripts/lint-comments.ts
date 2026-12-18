@@ -1,7 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
+import { API } from "typescript/sync";
+import type { Node } from "typescript/ast";
+import { getLeadingCommentRanges, getTrailingCommentRanges } from "typescript/ast/scanner";
 import { globSync } from "glob";
 
 interface CommentGateException {
@@ -30,7 +32,11 @@ interface FileCommentStats {
   exceptionReason?: string;
 }
 
-export function analyzeCommentDensity(filePath: string, content: string): FileCommentStats {
+export function analyzeCommentDensity(
+  filePath: string,
+  content: string,
+  api?: API,
+): FileCommentStats {
   const lineStarts = [0];
   for (let i = 0; i < content.length; i++) {
     if (content[i] === "\n") {
@@ -53,13 +59,16 @@ export function analyzeCommentDensity(filePath: string, content: string): FileCo
     return high + 1; // 1-indexed line number
   }
 
-  const sourceFile = ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest, true);
+  const ownsApi = !api;
+  const activeApi = api ?? new API();
+  const retained = activeApi.createSourceFile(filePath, content);
+  const sourceFile = retained.sourceFile;
 
   const linesWithComments = new Set<number>();
   const seenRanges = new Set<string>();
 
-  function collectComments(node: ts.Node) {
-    const leading = ts.getLeadingCommentRanges(content, node.getFullStart());
+  function collectComments(node: Node) {
+    const leading = getLeadingCommentRanges(content, node.getFullStart());
     if (leading) {
       for (const r of leading) {
         const key = `${r.pos}:${r.end}`;
@@ -73,7 +82,7 @@ export function analyzeCommentDensity(filePath: string, content: string): FileCo
         }
       }
     }
-    const trailing = ts.getTrailingCommentRanges(content, node.getEnd());
+    const trailing = getTrailingCommentRanges(content, node.getEnd());
     if (trailing) {
       for (const r of trailing) {
         const key = `${r.pos}:${r.end}`;
@@ -87,10 +96,15 @@ export function analyzeCommentDensity(filePath: string, content: string): FileCo
         }
       }
     }
-    ts.forEachChild(node, collectComments);
+    node.forEachChild(collectComments);
   }
 
-  collectComments(sourceFile);
+  try {
+    collectComments(sourceFile);
+  } finally {
+    retained.dispose();
+    if (ownsApi) activeApi.close();
+  }
 
   // Replace all comment ranges with whitespace of identical length
   let blanked = content;
@@ -142,13 +156,18 @@ export function runCommentLint(): boolean {
   let failed = false;
   const analyzed: FileCommentStats[] = [];
 
-  for (const file of files) {
-    const content = fs.readFileSync(file, "utf-8");
-    const stats = analyzeCommentDensity(file, content);
-    analyzed.push(stats);
-    if (!stats.passed) {
-      failed = true;
+  const api = new API();
+  try {
+    for (const file of files) {
+      const content = fs.readFileSync(file, "utf-8");
+      const stats = analyzeCommentDensity(file, content, api);
+      analyzed.push(stats);
+      if (!stats.passed) {
+        failed = true;
+      }
     }
+  } finally {
+    api.close();
   }
 
   // Sort descending by density

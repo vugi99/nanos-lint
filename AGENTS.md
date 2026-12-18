@@ -9,23 +9,21 @@ This document outlines the architectural principles, codebase structure, develop
 `nanos-lint` is a dedicated linter and type-checker for **nanos world** Lua scripts (Lua 5.4.9), powered by the **Lua Language Server (LuaLS)**.
 
 - **Runtime**: Node.js (>=22)
-- **Language**: TypeScript 6 (ES2022 / NodeNext modules)
-- **Bundler**: `tsdown` 0.23 (powered by Rolldown, compiles `src/` to a standalone `dist/` targeting Node.js 22 with zero runtime dependencies)
+- **Language**: TypeScript 7 (ES2022 / NodeNext modules)
+- **Bundler**: `tsdown` 0.23 (powered by Rolldown, compiles `src/` to `dist/` targeting Node.js 22 with runtime dependencies kept external)
 - **Testing**: `vitest` 5 (unit tests and live LuaLS integration tests)
-- **Linting & Code Quality**: `eslint` 10 (flat config `eslint.config.mjs` with `typescript-eslint`)
-- **API Definitions**: Upstream repository `https://github.com/nanos-world/vscode-extension` (`docgen-output` branch), loaded via bundled `annotations.lua` or dynamic date-based user cache
+- **Linting & Formatting**: `oxlint` (`.oxlintrc.json` with `oxlint-tsgolint` type-aware linting and `scripts/oxlint-local-plugin.mjs`) and `oxfmt` (`.oxfmtrc.json`)
+- **API Definitions**: Upstream repository `https://github.com/nanos-world/vscode-extension` (`docgen-output` branch), loaded via dynamic date-based user cache
 
 ---
 
 ## 2. Core Philosophy
 
-1. **Zero-Dependency Runtime for End Users**:
-   - The compiled package published to npm and packaged in release bundles must not require any external runtime `node_modules`. All utility functions must rely on Node.js built-ins (`node:fs`, `node:path`, `node:child_process`, `node:os`, `node:util`).
-2. **First-Class Cross-Platform Support**:
+1. **First-Class Cross-Platform Support**:
    - Must execute identically on **Windows x64**, **Linux (x64, arm64)**, and **macOS (Apple Silicon arm64, Intel x64)**.
    - Paths inside `.luarc.json` and URI schemes must be properly normalized (forward slashes, handling of Windows drive letters like `C:/`).
    - LuaLS binary downloading and extraction must use cross-platform extraction (`tar` with PowerShell `Expand-Archive` fallback on Windows).
-3. **Respect Workspace Configurations**:
+2. **Respect Workspace Configurations**:
    - `nanos-lint` must never overwrite or ignore user workspace `.luarc.json` configurations.
    - When a user provides custom settings or disabled diagnostics, `src/config.ts` merges them on top of the base template while ensuring nanos world annotations are included in `workspace.library`.
 
@@ -80,7 +78,7 @@ npm run gates
 Alternatively, you can run the individual quality gates:
 
 ```bash
-# 1. Check code formatting with Prettier (auto-fix via `npm run format:fix`)
+# 1. Check code formatting with Oxfmt (auto-fix via `npm run format:fix`)
 npm run format:check
 
 # 2. Lint the codebase (must have 0 errors and 0 warnings)

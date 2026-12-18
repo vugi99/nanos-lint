@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   build-and-release:
-    name: Build & Publish Release
+    name: Create GitHub Release
     runs-on: ubuntu-latest
     # CI runs for master/main pushes, tag pushes and pull requests. Only the
     # tag-triggered run may release: a branch push of the same commit sees the tag
@@ -70,8 +70,7 @@ jobs:
             exit 0
           fi
 
-          # Same allow-list as the packaging step: the tag is interpolated into URLs
-          # and archive file names there.
+          # Reject unexpected characters before interpolating into API URLs or tags.
           case "$TAG" in
             ""|.|..|*[!0-9A-Za-z._-]*)
               echo "::error::Refusing to use unexpected release tag: '${TAG}'" >&2
@@ -97,9 +96,8 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 24
-          registry-url: "https://registry.npmjs.org"
 
-      # Fail before packaging: npm publish takes the version from package.json.
+      # Fail before releasing: npm publish takes the version from package.json.
       - name: Verify tag matches package.json version
         if: steps.tag.outputs.is_release == 'true'
         env:
@@ -114,35 +112,12 @@ jobs:
           fi
           echo "Release tag $TAG_NAME matches package.json version $PKG_VERSION."
 
-      - name: Install dependencies
-        if: steps.tag.outputs.is_release == 'true'
-        run: npm ci
-
-      - name: Build distribution package
-        if: steps.tag.outputs.is_release == 'true'
-        run: npm run build
-
-      - name: Package standalone distributions with LuaLS binaries
-        if: steps.tag.outputs.is_release == 'true'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG_NAME: ${{ steps.tag.outputs.tag_name }}
-        run: |
-          npx tsx scripts/package-release.ts --tag "$TAG_NAME"
-
       - name: Create GitHub Release
         if: steps.tag.outputs.is_release == 'true'
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
         with:
           tag_name: ${{ steps.tag.outputs.tag_name }}
           target_commitish: ${{ github.event.workflow_run.head_sha || github.sha }}
-          files: |
-            release-builds/nanos-lint-*-windows-x64.zip
-            release-builds/nanos-lint-*-linux-x64.tar.gz
-            release-builds/nanos-lint-*-linux-arm64.tar.gz
-            release-builds/nanos-lint-*-macos-arm64.tar.gz
-            release-builds/nanos-lint-*-macos-x64.tar.gz
-            release-builds/SHA256SUMS
           draft: false
           prerelease: false
           generate_release_notes: true
@@ -166,7 +141,7 @@ jobs:
           fi
 
   # Own job so `id-token: write` (npm trusted publishing) is not granted to the
-  # release job or its download steps. No NPM_TOKEN is used.
+  # release job. No NPM_TOKEN is used.
   publish-npm:
     name: Publish to npm
     needs: build-and-release

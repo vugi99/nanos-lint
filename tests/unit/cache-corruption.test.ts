@@ -194,42 +194,6 @@ describe("Cache Corruption Detection and Self-Healing", () => {
         globalThis.fetch = originalFetch;
       }
     });
-
-    it("ignores corrupted bundled annotations in package root and resolves via cache", async () => {
-      const fakeRoot = path.join(tempDir, "fake-root");
-      fs.mkdirSync(fakeRoot, { recursive: true });
-      const corruptBundled = path.join(fakeRoot, "annotations.lua");
-      fs.writeFileSync(corruptBundled, "CORRUPT");
-
-      const configModule = await import("../../src/config.js");
-      const rootSpy = vi.spyOn(configModule, "getPackageRoot").mockReturnValue(fakeRoot);
-
-      const originalFetch = globalThis.fetch;
-      globalThis.fetch = vi.fn().mockImplementation((url: string | URL | Request) => {
-        const urlStr = String(url);
-        if (urlStr.includes("commits")) {
-          return Promise.resolve({
-            ok: true,
-            status: 200,
-            json: () => Promise.resolve({ sha: "valid123" }),
-          } as unknown as Response);
-        }
-        return Promise.resolve({
-          ok: true,
-          status: 200,
-          text: () => Promise.resolve("---@meta\n-- nanos world annotations\n" + " ".repeat(1500)),
-        } as unknown as Response);
-      });
-
-      try {
-        const resolved = await resolveAnnotations({ cacheDir: tempDir });
-        expect(resolved).not.toBe(corruptBundled);
-        expect(resolved).toBe(path.join(tempDir, "annotations.lua"));
-      } finally {
-        rootSpy.mockRestore();
-        globalThis.fetch = originalFetch;
-      }
-    });
   });
 
   describe("LuaLS binary corruption handling", () => {

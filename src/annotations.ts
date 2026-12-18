@@ -1,6 +1,5 @@
 import fs from "node:fs";
 import path from "node:path";
-import { getPackageRoot } from "./config.js";
 import { logger } from "./logger.js";
 import { AnnotationsError } from "./errors.js";
 import {
@@ -144,8 +143,7 @@ function validateCustomAnnotationsPath(filePath: string, source: "custom" | "env
  * Resolution precedence:
  * 1. CLI option (`customPath`)
  * 2. Environment variable (`NANOS_ANNOTATIONS_PATH` or `NANOS_ANNOTATIONS`)
- * 3. Bundled inside package root (`annotations.lua`)
- * 4. User cache (checked once per day from upstream GitHub)
+ * 3. User cache (checked once per day from upstream GitHub)
  */
 export async function resolveAnnotations(options: ResolveAnnotationsOptions = {}): Promise<string> {
   if (options.customPath) {
@@ -155,11 +153,6 @@ export async function resolveAnnotations(options: ResolveAnnotationsOptions = {}
   const envPath = process.env.NANOS_ANNOTATIONS_PATH || process.env.NANOS_ANNOTATIONS;
   if (envPath) {
     return validateCustomAnnotationsPath(envPath, "env");
-  }
-
-  const bundled = path.join(getPackageRoot(), "annotations.lua");
-  if (fs.existsSync(bundled) && isAnnotationsValid(bundled)) {
-    return bundled;
   }
 
   const cacheDir = options.cacheDir ?? getAnnotationsCacheDir();
@@ -233,13 +226,6 @@ export async function resolveAnnotations(options: ResolveAnnotationsOptions = {}
   try {
     return await downloadAndCacheAnnotations("unknown", cacheDir);
   } catch (err) {
-    if (fs.existsSync(bundled) && isAnnotationsValid(bundled)) {
-      logger.info(
-        "[annotations] Network offline and cache unavailable. Falling back to bundled annotations.",
-      );
-      return bundled;
-    }
-
     throw toAnnotationsFailure(err, cacheDir);
   }
 }

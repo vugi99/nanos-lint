@@ -2,7 +2,7 @@
 
 # Project Quality Gates Pre-Commit Hook
 #
-# 1. Check code formatting with Prettier (format:check)
+# 1. Check code formatting with Oxfmt (format:check)
 # 2. Lint the codebase (lint, 0 errors and 0 warnings)
 # 3. Check architecture and dependency boundaries (lint:deps)
 # 4. Check comment density limit (lint:comments)

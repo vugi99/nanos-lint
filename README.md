@@ -14,18 +14,18 @@ A dedicated, fast linter and type-checker for **[nanos world](https://nanos-worl
 ## Features
 
 - **Realm-aware diagnostics**: `Server/`, `Client/` and `Shared/` are checked against their real execution context, so cross-realm API misuse and client/server global leakage fail the build instead of crashing at runtime.
-- **Accurate nanos world Type Checking**: Bundles verified nanos world API annotations (Lua 5.4.9).
+- **Accurate nanos world Type Checking**: Downloads and caches nanos world API annotations (Lua 5.4.9).
 - **Zero-Install Local CLI**: Run directly via `npx nanos-lint [path]` without installing anything.
 - **Native GitHub Action**: Use `vugi99/nanos-lint` directly in CI workflows with inline GitHub PR annotations.
 - **Workspace Config Merging**: Fully respects local `.luarc.json` files, merging your project globals and disabled diagnostics on top of the nanos API.
 - **Cross-Platform**: Works on **Windows x64**, **Linux (x64, arm64)**, and **macOS (Apple Silicon arm64, Intel x64)**. Automatically downloads and caches platform LuaLS binaries, defaulting to the latest LuaLS release and falling back to 3.19.4 when offline.
-- **Modern Node.js Runtime**: Built targeting Node.js (>= 22) with zero runtime dependencies.
+- **Modern Node.js Runtime**: Built targeting Node.js (>= 22).
 
 ---
 
 ## Requirements
 
-- **Node.js**: `>= 22.0.0` (required for npm/npx CLI usage; standalone release bundles include all dependencies)
+- **Node.js**: `>= 22.0.0`
 
 ---
 
@@ -67,25 +67,18 @@ This generates a `.luarc.json` file in your workspace pointing to the nanos worl
 
 ### 4. Pre-warm Cache for Offline / Docker Environments
 
-To pre-populate all required assets (both LuaLS binary and nanos world annotations) for air-gapped CI or container builds:
-
-```bash
-npx nanos-lint warmup
-```
-
-Offline execution uses only local dependencies and skips all nanos-lint network requests:
+To run in offline or air-gapped CI/container environments, install `nanos-lint` globally, warm the cache once online (fetching the LuaLS binary and nanos world annotations), and then run with `--offline`:
 
 ```sh
-nanos-lint warmup                         # provision online
+npm install -g nanos-lint                 # install online
+nanos-lint warmup                         # provision cache online
 nanos-lint check Packages/events --offline
-npx --offline nanos-lint check Packages/events --offline
 ```
 
 For `latest`, offline mode selects the highest usable cached version (numeric tag order)
-and reports it, then tries a bundled binary or PATH. `LUALS_BIN` overrides discovery.
+and reports it, then tries `PATH`. `LUALS_BIN` overrides discovery.
 Pinned versions require a matching cache or local executable. Custom annotations
-(`--annotations` or `NANOS_ANNOTATIONS_PATH`), bundled annotations, and valid stale
-cached annotations work offline. `warmup --offline` verifies local assets without
+(`--annotations` or `NANOS_ANNOTATIONS_PATH`) and valid stale cached annotations work offline. `warmup --offline` verifies local assets without
 downloading them. Missing assets fail with provisioning instructions.
 The flag controls nanos-lint; npm/npx may access the registry before it starts. Use
 a preinstalled executable or npm's own `--offline` with an already cached package.
@@ -486,7 +479,7 @@ Realm layout is preserved as top-level `Server/`, `Client/` and `Shared/` folder
 definition under `Server/` is not visible in a consumer's client realm pass, while `Shared/` and
 root-level definitions are visible everywhere. Nested definition paths are flattened with `__`
 (for example `src/server/combat.d.lua` becomes `Server/src__server__combat.d.lua`) so a definition
-never lands in a directory such as `meta` that downstream configurations ignore. Root-level
+never lands in a directory such as `vendor` or `dist` that downstream configurations ignore. Root-level
 definitions are emitted as shared files at the bundle root.
 
 `--with-nanos` also embeds the resolved nanos world annotations: a single root
@@ -596,7 +589,7 @@ For simple nil checks on a single variable, `if not source_slot then ... end` na
 
 ### File Counting and Glob Semantics
 
-The `N files checked` figure is produced by matching `workspace.ignoreDir` and `files.exclude` with the bundled `glob` engine. The v3.0.0 contract is:
+The `N files checked` figure is produced by matching `workspace.ignoreDir` and `files.exclude` with the `glob` package. The v3.0.0 contract is:
 
 - **Trailing slashes and `./` prefixes** are normalized (`vendor/` behaves like `vendor`), and `\` separators are converted to `/`.
 - **Wildcards** follow standard glob semantics (`*`, `**`, `?`, `[0-9]`, `{a,b}`), including inside `workspace.ignoreDir`.
@@ -653,20 +646,6 @@ npx nanos-lint check Shared/utility.lua Server/main.lua
 
 ---
 
-## Pre-packaged Release Distributions (Offline / CD)
-
-Pre-packaged release bundles containing the platform's `lua-language-server` binary, vendored `annotations.lua`, and the nanos-lint CLI wrapper are available on the [Releases](https://github.com/vugi99/nanos-lint/releases) page:
-
-- `nanos-lint-<version>-windows-x64.zip`
-- `nanos-lint-<version>-linux-x64.tar.gz`
-- `nanos-lint-<version>-linux-arm64.tar.gz`
-- `nanos-lint-<version>-macos-arm64.tar.gz` (Apple Silicon)
-- `nanos-lint-<version>-macos-x64.tar.gz` (Intel)
-
-These bundles are fully self-contained and ready for offline CI/CD environments with Node.js installed, eliminating the need to download LuaLS or annotations at runtime. Simply extract the archive and run `./nanos-lint` (Linux & macOS) or `nanos-lint.cmd` (Windows).
-
----
-
 ## Development
 
 ```bash
@@ -683,8 +662,8 @@ npm run gates
 npm run check:all
 
 # Run individual quality gates
-npm run format:check    # Prettier code formatting (auto-fix via npm run format:fix)
-npm run lint            # ESLint
+npm run format:check    # Oxfmt code formatting (auto-fix via npm run format:fix)
+npm run lint            # Oxlint (with type-aware linting)
 npm run lint:deps       # Dependency architecture & license checks (dependency-cruiser)
 npm run lint:comments   # Comment density limit (<= 10%)
 npm run lint:docstrings # Docstring coverage (>= 90% top-level/exported function coverage per file in src/)

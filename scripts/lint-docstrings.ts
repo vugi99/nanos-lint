@@ -1,7 +1,17 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
+import { API } from "typescript/sync";
+import { SyntaxKind, type Node } from "typescript/ast";
+import {
+  isArrowFunction,
+  isFunctionDeclaration,
+  isFunctionExpression,
+  isIdentifier,
+  isMethodDeclaration,
+  isVariableStatement,
+} from "typescript/ast/is";
+import { getLeadingCommentRanges } from "typescript/ast/scanner";
 import { globSync } from "glob";
 
 interface DocstringException {
@@ -36,10 +46,10 @@ interface FileDocStats {
   exceptionReason?: string;
 }
 
-function hasJSDocComment(node: ts.Node, sourceText: string): boolean {
-  const ranges = ts.getLeadingCommentRanges(sourceText, node.getFullStart()) ?? [];
+function hasJSDocComment(node: Node, sourceText: string): boolean {
+  const ranges = getLeadingCommentRanges(sourceText, node.getFullStart()) ?? [];
   for (const range of ranges) {
-    if (range.kind === ts.SyntaxKind.MultiLineCommentTrivia) {
+    if (range.kind === SyntaxKind.MultiLineCommentTrivia) {
       const comment = sourceText.slice(range.pos, range.end);
       if (comment.startsWith("/**") && comment.endsWith("*/")) {
         return true;
@@ -49,17 +59,24 @@ function hasJSDocComment(node: ts.Node, sourceText: string): boolean {
   return false;
 }
 
-export function analyzeDocstringCoverage(filePath: string, content: string): FileDocStats {
-  const sourceFile = ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest, true);
+export function analyzeDocstringCoverage(
+  filePath: string,
+  content: string,
+  api?: API,
+): FileDocStats {
+  const ownsApi = !api;
+  const activeApi = api ?? new API();
+  const retained = activeApi.createSourceFile(filePath, content);
+  const sourceFile = retained.sourceFile;
   const functions: FunctionInfo[] = [];
 
   function getLine(pos: number): number {
     return sourceFile.getLineAndCharacterOfPosition(pos).line + 1;
   }
 
-  function visit(node: ts.Node) {
+  function visit(node: Node) {
     // 1. Function Declarations (e.g. function foo() {})
-    if (ts.isFunctionDeclaration(node)) {
+    if (isFunctionDeclaration(node)) {
       const name = node.name ? node.name.text : "<anonymous_function>";
       const hasDoc = hasJSDocComment(node, content);
       functions.push({
@@ -71,21 +88,17 @@ export function analyzeDocstringCoverage(filePath: string, content: string): Fil
 
     // 2. Variable Statements with arrow functions / function expressions
     // Top-level or exported
-    else if (ts.isVariableStatement(node)) {
+    else if (isVariableStatement(node)) {
       const isTopLevel = node.parent === sourceFile;
-      const isExported = Boolean(
-        node.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword),
-      );
+      const isExported = Boolean(node.modifiers?.some((m) => m.kind === SyntaxKind.ExportKeyword));
 
       if (isTopLevel || isExported) {
         for (const decl of node.declarationList.declarations) {
           if (
             decl.initializer &&
-            (ts.isArrowFunction(decl.initializer) || ts.isFunctionExpression(decl.initializer))
+            (isArrowFunction(decl.initializer) || isFunctionExpression(decl.initializer))
           ) {
-            const name = ts.isIdentifier(decl.name)
-              ? decl.name.text
-              : decl.name.getText(sourceFile);
+            const name = isIdentifier(decl.name) ? decl.name.text : decl.name.getText(sourceFile);
             const hasDoc = hasJSDocComment(node, content) || hasJSDocComment(decl, content);
             functions.push({
               name,
@@ -98,7 +111,7 @@ export function analyzeDocstringCoverage(filePath: string, content: string): Fil
     }
 
     // 3. Class Method Declarations
-    else if (ts.isMethodDeclaration(node)) {
+    else if (isMethodDeclaration(node)) {
       const name = node.name ? node.name.getText(sourceFile) : "<anonymous_method>";
       const hasDoc = hasJSDocComment(node, content);
       functions.push({
@@ -108,10 +121,15 @@ export function analyzeDocstringCoverage(filePath: string, content: string): Fil
       });
     }
 
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
 
-  visit(sourceFile);
+  try {
+    visit(sourceFile);
+  } finally {
+    retained.dispose();
+    if (ownsApi) activeApi.close();
+  }
 
   const totalFunctions = functions.length;
   const documentedFunctions = functions.filter((f) => f.hasDoc).length;
@@ -142,13 +160,18 @@ export function runDocstringLint(): boolean {
   let failed = false;
   const analyzed: FileDocStats[] = [];
 
-  for (const file of files) {
-    const content = fs.readFileSync(file, "utf-8");
-    const stats = analyzeDocstringCoverage(file, content);
-    analyzed.push(stats);
-    if (!stats.passed) {
-      failed = true;
+  const api = new API();
+  try {
+    for (const file of files) {
+      const content = fs.readFileSync(file, "utf-8");
+      const stats = analyzeDocstringCoverage(file, content, api);
+      analyzed.push(stats);
+      if (!stats.passed) {
+        failed = true;
+      }
     }
+  } finally {
+    api.close();
   }
 
   // Sort ascending by coverage
