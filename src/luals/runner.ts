@@ -12,6 +12,7 @@ import {
   DEFAULT_LUALS_VERSION,
   FALLBACK_LUALS_VERSION,
   SUPPORTED_LUALS_MAJOR,
+  compareLuaLSVersions,
   parseLuaLSMajor,
   parseLuaLSMajorSelector,
   resolveLuaLSVersion,
@@ -69,10 +70,12 @@ export async function resolveLuaLSBinary(
     return assertValidLuaLSBinary(process.env.LUALS_BIN, "LUALS_BIN");
   }
 
-  const requestedMajor = parseLuaLSMajorSelector(version);
+  const effectiveVersion = version.trim() || DEFAULT_LUALS_VERSION;
+  const requestedMajor = parseLuaLSMajorSelector(effectiveVersion);
   const isDefaultTrack =
-    !version || version === DEFAULT_LUALS_VERSION || requestedMajor === SUPPORTED_LUALS_MAJOR;
-  const isAutoTrack = isDefaultTrack || version === "latest";
+    effectiveVersion.toLowerCase() === DEFAULT_LUALS_VERSION ||
+    requestedMajor === SUPPORTED_LUALS_MAJOR;
+  const isAutoTrack = isDefaultTrack || effectiveVersion === "latest";
 
   const baseCacheDir = options?.cacheDir ?? getBaseLuaLSCacheDir();
 
@@ -170,16 +173,17 @@ export async function resolveLuaLSBinary(
     targetMajor === undefined || parseLuaLSMajor(ver) === targetMajor;
 
   const currentWeek = getIsoWeek();
-  const metadata = readLuaLSMetadata(baseCacheDir);
+  const metadata = isDefaultTrack ? readLuaLSMetadata(baseCacheDir) : null;
 
   // Fast path first: enumerating the cache would spawn every cached binary.
   const safeLatest = metadata?.latestVersion ? sanitizeLuaLSVersion(metadata.latestVersion) : null;
+  const metadataMatchesTrack = safeLatest !== null && matchesTargetMajor(safeLatest);
   if (
+    isDefaultTrack &&
     options?.reuseExisting !== false &&
     metadata &&
     metadata.lastCheckedWeek === currentWeek &&
-    safeLatest &&
-    matchesTargetMajor(safeLatest)
+    metadataMatchesTrack
   ) {
     const info = getPlatformInfo(safeLatest);
     const targetDir = path.resolve(getCacheDir(safeLatest, baseCacheDir));
@@ -194,13 +198,17 @@ export async function resolveLuaLSBinary(
 
   const cachedVersions =
     options?.reuseExisting !== false ? listCachedLuaLSVersions(baseCacheDir) : [];
-  const compatibleCached = cachedVersions.filter(matchesTargetMajor);
+  const compatibleCached = cachedVersions
+    .filter(matchesTargetMajor)
+    .sort((a, b) => compareLuaLSVersions(b, a));
 
   const firstCachedVersion = compatibleCached[0];
   if (
+    isDefaultTrack &&
     options?.reuseExisting !== false &&
     metadata &&
     metadata.lastCheckedWeek === currentWeek &&
+    metadataMatchesTrack &&
     firstCachedVersion
   ) {
     const info = getPlatformInfo(firstCachedVersion);
@@ -228,9 +236,8 @@ export async function resolveLuaLSBinary(
   }
 
   warnIfUnsupportedLuaLSVersion(targetVersion);
-  const isSupportedTarget = parseLuaLSMajor(targetVersion) === SUPPORTED_LUALS_MAJOR;
 
-  if (isSupportedTarget) {
+  if (isDefaultTrack) {
     writeLuaLSMetadata(
       {
         lastCheckedWeek: currentWeek,
@@ -249,7 +256,7 @@ export async function resolveLuaLSBinary(
   if (fs.existsSync(targetBinaryPath)) {
     if (fs.existsSync(completeMarker) && isBinaryValid(targetBinaryPath)) {
       if (options?.reuseExisting !== false) {
-        if (isSupportedTarget) {
+        if (isDefaultTrack) {
           cleanupOldCachedLuaLSVersions(targetVersion, baseCacheDir);
         }
         return targetBinaryPath;
@@ -295,7 +302,7 @@ export async function resolveLuaLSBinary(
     throw err;
   }
 
-  if (isSupportedTarget) {
+  if (isDefaultTrack) {
     cleanupOldCachedLuaLSVersions(targetVersion, baseCacheDir);
   }
 

@@ -25,6 +25,12 @@ describe("LuaLS major-version track selection (#108)", () => {
     expect(compareLuaLSVersions("3.20.0", "3.19.4")).toBeGreaterThan(0);
     expect(compareLuaLSVersions("4.0.0", "3.99.99")).toBeGreaterThan(0);
     expect(compareLuaLSVersions("3.19.4", "3.19.4")).toBe(0);
+    expect(compareLuaLSVersions("3.19.4", "3.19.4-rc1")).toBeGreaterThan(0);
+    expect(compareLuaLSVersions("3.19.4-rc1", "3.19.4")).toBeLessThan(0);
+    expect(compareLuaLSVersions("3.19.4-beta.10", "3.19.4-beta.2")).toBeGreaterThan(0);
+    expect(compareLuaLSVersions("4.0.0", "4.0.0-beta.1")).toBeGreaterThan(0);
+    expect(compareLuaLSVersions("v3.19.4", "3.20.0")).toBeLessThan(0);
+    expect(compareLuaLSVersions("v3.19.4", "3.19.4")).toBe(0);
     expect(compareLuaLSVersions("alpha", "beta")).toBeLessThan(0);
 
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -88,8 +94,12 @@ describe("LuaLS major-version track selection (#108)", () => {
 
     try {
       await expect(resolveLuaLSVersion("latest")).resolves.toBe("4.0.0");
+      await expect(resolveLuaLSVersion(" latest ")).resolves.toBe("4.0.0");
       await expect(resolveLuaLSVersion("3.x")).resolves.toBe(FALLBACK_LUALS_VERSION);
+      await expect(resolveLuaLSVersion(" 3.X ")).resolves.toBe(FALLBACK_LUALS_VERSION);
+      await expect(resolveLuaLSVersion("   ")).resolves.toBe(FALLBACK_LUALS_VERSION);
       expect(requestedUrls[0]).toContain("/releases/latest");
+      expect(requestedUrls[1]).toContain("/releases/latest");
     } finally {
       globalThis.fetch = originalFetch;
     }

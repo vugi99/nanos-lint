@@ -13,6 +13,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Updated `tests/pass/vehicle.lua`, `tests/fail/issue20_regression.lua`, and the matching assertion in `tests/integration/luals.test.ts` to use the new `VehicleWheeled:SetEngineSetup(settings)` table signature introduced in upstream `nanos-world/vscode-extension` (`docgen-output` commit `690e176`).
 - Updated dependencies compared to `master` via Dependabot (#106, #109): `glob` from 15.0.5 to 15.0.15, `oxfmt` from 0.83.0 to 0.84.0, `oxlint` from 1.98.0 to 1.99.0, `oxlint-tsgolint` from 7.0.2009 to 7.1.2000, `tsdown` from 0.23.10 to 0.23.13, transitive dependencies `@isaacs/nonrecursive-glob-match` from 1.1.0 to 1.1.13, `brace-expansion` from 5.1.4 to 5.1.6, `minimatch` from 11.0.13 to 11.0.27, `path-scurry` from 4.1.2 to 4.1.6, `rolldown-plugin-dts` from 0.31.0 to 0.31.3, `tinyexec` from 1.5.1 to 1.6.0, `yuku` from 0.30.1 to 0.30.2, nested `tsdown` dependencies `@oxc-project/types` `0.164.0` and `rolldown` `1.6.0`, and GitHub Action `softprops/action-gh-release` in `.github/workflows/release.yml` from 3.0.6 to 3.1.1 (`76df9a0` to `4b16ca3`, v3).
 
+### Fixed
+
+- Scoped weekly `metadata.json` reads/writes, offline `metadata.latestVersion` fallback, and old-version cache cleanup strictly to the default `3.x` track so `--luals-version=latest` always queries `/releases/latest`, warns on unsupported majors, and never overwrites default metadata or purges cached binaries (PR #110 review).
+- Validated `--version` output for `3.x`, `<major>.x`, and `latest` in `validateOfflineBinary` so mismatched `LUALS_BIN`/`--luals-bin`/`PATH` binaries are rejected for major-track selectors and unsupported offline binaries emit warnings (PR #110 review).
+- Updated `compareLuaLSVersions` to strip leading `v` prefixes and rank stable releases above prereleases with matching `major.minor.patch` (PR #110 review).
+- Sorted compatible cached LuaLS versions descending in `resolveLuaLSBinary` and required cached weekly metadata to match the target major before returning on the same-week fallback, avoiding repeated cache scans after upgrading from `4.x` metadata (PR #110 review).
+- Normalized empty, whitespace-padded, and mixed-case version selectors (`""`, `"3.X"`, `" latest "`) consistently across `resolveLuaLSVersion`, `resolveLuaLSBinary`, `validateOfflineBinary`, and `resolveOfflineLuaLS` (PR #110 review).
+
 ## [4.0.1] - 2026-12-18
 
 ### Changed

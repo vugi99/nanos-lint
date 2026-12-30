@@ -75,7 +75,7 @@ nanos-lint warmup                         # provision cache online
 nanos-lint check Packages/events --offline
 ```
 
-For `3.x` (the default) or `latest`, offline mode selects the highest usable matching cached version (numeric tag order)
+For `3.x` (the default), `<major>.x`, or `latest`, offline mode selects the highest usable matching cached version (numeric tag order)
 and reports it, then tries `PATH`. `LUALS_BIN` overrides discovery.
 Pinned versions require a matching cache or local executable. Custom annotations
 (`--annotations` or `NANOS_ANNOTATIONS_PATH`) and valid stale cached annotations work offline. `warmup --offline` verifies local assets without

@@ -13,6 +13,7 @@ import {
   fetchLatestLuaLSVersionFromGitHub,
   resolveLuaLSBinary,
   getPlatformInfo,
+  DEFAULT_LUALS_VERSION,
   FALLBACK_LUALS_VERSION,
   type LuaLSMetadata,
 } from "../../src/luals.js";
@@ -402,10 +403,83 @@ describe("LuaLS weekly cache check and version management", () => {
         });
 
         try {
-          const bin = await resolveLuaLSBinary("latest", { cacheDir: baseCacheDir });
+          const bin = await resolveLuaLSBinary(DEFAULT_LUALS_VERSION, { cacheDir: baseCacheDir });
           expect(bin).toBe(seeded);
           expect(fs.existsSync(bin)).toBe(true);
           expect(fetchCalls).toBe(0);
+        } finally {
+          restoreFetch();
+        }
+      });
+    });
+
+    it("queries /releases/latest for explicit latest even when current-week 3.x metadata exists", async () => {
+      await withIsolatedCache(async (baseCacheDir) => {
+        await seedCachedLuaLS(baseCacheDir, FALLBACK_LUALS_VERSION);
+        const v4Seeded = await seedCachedLuaLS(baseCacheDir, "4.0.0");
+        writeLuaLSMetadata(
+          {
+            lastCheckedWeek: getIsoWeek(),
+            latestVersion: FALLBACK_LUALS_VERSION,
+            lastCheckedDate: "2026-12-30",
+          },
+          baseCacheDir,
+        );
+
+        const requestedUrls: string[] = [];
+        const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+        const restoreFetch = mockFetch((url) => {
+          requestedUrls.push(url);
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ tag_name: "v4.0.0" }),
+          });
+        });
+
+        try {
+          const bin = await resolveLuaLSBinary("latest", { cacheDir: baseCacheDir });
+          expect(bin).toBe(v4Seeded);
+          expect(requestedUrls).toEqual([
+            "https://api.github.com/repos/LuaLS/lua-language-server/releases/latest",
+          ]);
+          expect(warnSpy).toHaveBeenCalledWith(
+            expect.stringContaining("outside the supported 3.x"),
+          );
+          expect(readLuaLSMetadata(baseCacheDir)?.latestVersion).toBe(FALLBACK_LUALS_VERSION);
+          expect(fs.existsSync(path.join(baseCacheDir, FALLBACK_LUALS_VERSION))).toBe(true);
+        } finally {
+          restoreFetch();
+          warnSpy.mockRestore();
+        }
+      });
+    });
+
+    it("does not overwrite metadata or purge cached binaries when explicit latest resolves to 3.x", async () => {
+      await withIsolatedCache(async (baseCacheDir) => {
+        const v3Seeded = await seedCachedLuaLS(baseCacheDir, FALLBACK_LUALS_VERSION);
+        await seedCachedLuaLS(baseCacheDir, "4.0.0");
+        writeLuaLSMetadata(
+          {
+            lastCheckedWeek: "2026-W01",
+            latestVersion: "3.19.0",
+            lastCheckedDate: "2026-01-01",
+          },
+          baseCacheDir,
+        );
+
+        const restoreFetch = mockFetch(() =>
+          Promise.resolve({
+            ok: true,
+            json: async () => ({ tag_name: `v${FALLBACK_LUALS_VERSION}` }),
+          }),
+        );
+
+        try {
+          const bin = await resolveLuaLSBinary("latest", { cacheDir: baseCacheDir });
+          expect(bin).toBe(v3Seeded);
+          expect(readLuaLSMetadata(baseCacheDir)?.lastCheckedWeek).toBe("2026-W01");
+          expect(readLuaLSMetadata(baseCacheDir)?.latestVersion).toBe("3.19.0");
+          expect(fs.existsSync(path.join(baseCacheDir, "4.0.0"))).toBe(true);
         } finally {
           restoreFetch();
         }
@@ -429,12 +503,14 @@ describe("LuaLS weekly cache check and version management", () => {
           requestedUrls.push(url);
           return Promise.resolve({
             ok: true,
-            json: async () => ({ tag_name: `v${FALLBACK_LUALS_VERSION}` }),
+            json: async () => [
+              { tag_name: `v${FALLBACK_LUALS_VERSION}`, draft: false, prerelease: false },
+            ],
           });
         });
 
         try {
-          const bin = await resolveLuaLSBinary("latest", { cacheDir: baseCacheDir });
+          const bin = await resolveLuaLSBinary(DEFAULT_LUALS_VERSION, { cacheDir: baseCacheDir });
           expect(typeof bin).toBe("string");
           expect(fs.existsSync(bin)).toBe(true);
 
@@ -466,7 +542,7 @@ describe("LuaLS weekly cache check and version management", () => {
 
         const restoreFetch = mockFetch(() => Promise.reject(new Error("Offline")));
         try {
-          const bin = await resolveLuaLSBinary("latest", { cacheDir: baseCacheDir });
+          const bin = await resolveLuaLSBinary(DEFAULT_LUALS_VERSION, { cacheDir: baseCacheDir });
           expect(bin).toBe(seeded);
 
           const updated = readLuaLSMetadata(baseCacheDir);
@@ -488,7 +564,7 @@ describe("LuaLS weekly cache check and version management", () => {
 
         try {
           await expect(
-            resolveLuaLSBinary("latest", {
+            resolveLuaLSBinary(DEFAULT_LUALS_VERSION, {
               cacheDir: baseCacheDir,
               // Force the network path: otherwise the shared test cache
               // legitimately satisfies the request.
@@ -529,12 +605,14 @@ describe("LuaLS weekly cache check and version management", () => {
         const restoreFetch = mockFetch(() =>
           Promise.resolve({
             ok: true,
-            json: async () => ({ tag_name: `v${FALLBACK_LUALS_VERSION}` }),
+            json: async () => [
+              { tag_name: `v${FALLBACK_LUALS_VERSION}`, draft: false, prerelease: false },
+            ],
           }),
         );
 
         try {
-          const bin = await resolveLuaLSBinary("latest", { cacheDir: baseCacheDir });
+          const bin = await resolveLuaLSBinary(DEFAULT_LUALS_VERSION, { cacheDir: baseCacheDir });
           expect(bin).toBe(seeded);
           expect(fs.existsSync(bin)).toBe(true);
           // The stale version directory was purged after the weekly check.
@@ -551,7 +629,7 @@ describe("LuaLS weekly cache check and version management", () => {
         writeLuaLSMetadata(
           {
             lastCheckedWeek: getIsoWeek(),
-            latestVersion: "99.99.99-nonexistent",
+            latestVersion: "3.99.99-nonexistent",
             lastCheckedDate: "2026-09-23",
           },
           baseCacheDir,
@@ -564,7 +642,7 @@ describe("LuaLS weekly cache check and version management", () => {
         });
 
         try {
-          const bin = await resolveLuaLSBinary("latest", { cacheDir: baseCacheDir });
+          const bin = await resolveLuaLSBinary(DEFAULT_LUALS_VERSION, { cacheDir: baseCacheDir });
           expect(bin).toBe(seeded);
           expect(fetchCalls).toBe(0);
         } finally {
@@ -592,7 +670,7 @@ describe("LuaLS weekly cache check and version management", () => {
         });
 
         try {
-          const bin = await resolveLuaLSBinary("latest", { cacheDir: baseCacheDir });
+          const bin = await resolveLuaLSBinary(DEFAULT_LUALS_VERSION, { cacheDir: baseCacheDir });
           expect(bin).toBe(seeded);
 
           const updated = readLuaLSMetadata(baseCacheDir);
