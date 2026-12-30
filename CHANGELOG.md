@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.2] - 2026-12-30
+
 ### Changed
 
 - Pinned the default automatic LuaLS resolution track to `3.x` (`DEFAULT_LUALS_VERSION = "3.x"`, `SUPPORTED_LUALS_MAJOR = 3`), filtering GitHub release lookups to stable `3.x` tags (falling back to `3.19.4` when offline), while still allowing manual selection of other versions (such as `4.x`, an exact tag, or `latest`) with an unsupported-version warning and without overwriting the default `3.x` weekly cache metadata (#108).
