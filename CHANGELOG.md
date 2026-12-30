@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Updated `tests/pass/vehicle.lua`, `tests/fail/issue20_regression.lua`, and the matching assertion in `tests/integration/luals.test.ts` to use the new `VehicleWheeled:SetEngineSetup(settings)` table signature introduced in upstream `nanos-world/vscode-extension` (`docgen-output` commit `690e176`).
+- Updated dependencies via Dependabot PR #109: `glob` from 15.0.9 to 15.0.15, `oxfmt` from 0.83.0 to 0.84.0, `oxlint` from 1.98.0 to 1.99.0, `tsdown` from 0.23.11 to 0.23.13, and GitHub Action `softprops/action-gh-release` in `.github/workflows/release.yml` from 3.1.0 to 3.1.1 (`b8fc24e` to `4b16ca3`, v3).
+
 ## [4.0.1] - 2026-12-18
 
 ### Changed
