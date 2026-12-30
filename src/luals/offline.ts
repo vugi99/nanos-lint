@@ -5,12 +5,23 @@ import { logger } from "../logger.js";
 import { getBaseLuaLSCacheDir, getCacheDir, listCachedLuaLSVersions } from "./cache.js";
 import { getPlatformInfo } from "./platform.js";
 import { assertValidLuaLSBinary, rethrowLuaLSPermissionError } from "./validation.js";
-import { sanitizeLuaLSVersion } from "./version.js";
+import {
+  DEFAULT_LUALS_VERSION,
+  compareLuaLSVersions,
+  parseLuaLSMajor,
+  parseLuaLSMajorSelector,
+  sanitizeLuaLSVersion,
+  warnIfUnsupportedLuaLSVersion,
+} from "./version.js";
 
 /** Validates an explicit local executable and checks a requested version against its output. */
 export function validateOfflineBinary(binary: string, version: string): string {
   const resolved = assertValidLuaLSBinary(binary, "offline local binary");
-  if (version !== "latest") {
+  const isTrack =
+    version === "latest" ||
+    version === DEFAULT_LUALS_VERSION ||
+    parseLuaLSMajorSelector(version) !== null;
+  if (!isTrack) {
     const output = execFileSync(resolved, ["--version"], { encoding: "utf-8", timeout: 5000 });
     if (!output.split(/\s+/).some((part) => sanitizeLuaLSVersion(part) === version)) {
       throw new LuaLSError(
@@ -19,24 +30,31 @@ export function validateOfflineBinary(binary: string, version: string): string {
         `Run 'nanos-lint warmup --luals-version ${version}' online or set LUALS_BIN to a matching binary.`,
       );
     }
+    warnIfUnsupportedLuaLSVersion(version);
   }
   return resolved;
 }
 
 /** Resolves local LuaLS assets without changing cache entries or discovering remote releases. */
 export function resolveOfflineLuaLS(version: string, cacheDir = getBaseLuaLSCacheDir()): string {
-  const requested = version === "latest" ? version : sanitizeLuaLSVersion(version);
+  const majorSelector = parseLuaLSMajorSelector(version);
+  const requested =
+    version === "latest" || majorSelector !== null ? version : sanitizeLuaLSVersion(version);
   if (!requested) {
     throw new LuaLSError(`Invalid LuaLS version: "${version}".`, "ERR_LUALS_INVALID_VERSION");
   }
   if (process.env.LUALS_BIN) {
     return validateOfflineBinary(process.env.LUALS_BIN, requested);
   }
-  const versions = listCachedLuaLSVersions(cacheDir).sort((a, b) =>
-    b.localeCompare(a, "en", { numeric: true }),
-  );
-  const selected = requested === "latest" ? versions[0] : versions.find((v) => v === requested);
+  const versions = listCachedLuaLSVersions(cacheDir).sort((a, b) => compareLuaLSVersions(b, a));
+  const selected =
+    requested === "latest"
+      ? versions[0]
+      : majorSelector !== null
+        ? versions.find((v) => parseLuaLSMajor(v) === majorSelector)
+        : versions.find((v) => v === requested);
   if (selected) {
+    warnIfUnsupportedLuaLSVersion(selected);
     logger.info(`[luals] Offline: using cached LuaLS ${selected}.`);
     return path.join(getCacheDir(selected, cacheDir), getPlatformInfo(selected).binaryRelativePath);
   }
@@ -54,6 +72,6 @@ export function resolveOfflineLuaLS(version: string, cacheDir = getBaseLuaLSCach
   throw new LuaLSError(
     `Offline: no usable local LuaLS binary for ${requested}.`,
     "ERR_LUALS_OFFLINE",
-    `Run 'nanos-lint warmup${requested === "latest" ? "" : ` --luals-version ${requested}`}' online or set LUALS_BIN to a matching local executable.`,
+    `Run 'nanos-lint warmup${requested === DEFAULT_LUALS_VERSION ? "" : ` --luals-version ${requested}`}' online or set LUALS_BIN to a matching local executable.`,
   );
 }

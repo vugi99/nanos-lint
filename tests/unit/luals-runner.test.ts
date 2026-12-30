@@ -29,7 +29,8 @@ vi.mock("../../src/luals/version.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../src/luals/version.js")>();
   return {
     ...actual,
-    fetchLatestLuaLSVersionFromGitHub: () => mocks.fetchLatestLuaLSVersionFromGitHub(),
+    fetchLatestLuaLSVersionFromGitHub: (...args: unknown[]) =>
+      mocks.fetchLatestLuaLSVersionFromGitHub(...args),
   };
 });
 
@@ -44,8 +45,13 @@ vi.mock("../../src/luals/validation.js", async (importOriginal) => {
 
 import { resolveLuaLSBinary, runLuaLSCheck } from "../../src/luals/runner.js";
 import { getPlatformInfo } from "../../src/luals/platform.js";
-import { getCacheDir } from "../../src/luals/cache.js";
-import { FALLBACK_LUALS_VERSION } from "../../src/luals/version.js";
+import {
+  getCacheDir,
+  getIsoWeek,
+  readLuaLSMetadata,
+  writeLuaLSMetadata,
+} from "../../src/luals/cache.js";
+import { DEFAULT_LUALS_VERSION, FALLBACK_LUALS_VERSION } from "../../src/luals/version.js";
 
 describe("luals runner unit coverage", () => {
   let tempDir: string;
@@ -177,6 +183,61 @@ describe("luals runner unit coverage", () => {
         code: "ERR_LUALS_CORRUPTED_CACHE",
         message: expect.stringContaining("verify your network connection"),
       });
+    });
+
+    it("pins the default 3.x track even when metadata or cache contains LuaLS 4.x", async () => {
+      const v4Dir = getCacheDir("4.0.0", tempDir);
+      const v4Bin = path.join(v4Dir, getPlatformInfo("4.0.0").binaryRelativePath);
+      fs.mkdirSync(path.dirname(v4Bin), { recursive: true });
+      fs.writeFileSync(v4Bin, "v4-binary");
+      fs.writeFileSync(path.join(v4Dir, ".complete"), "4.0.0");
+
+      const v3Dir = getCacheDir(FALLBACK_LUALS_VERSION, tempDir);
+      const v3Bin = path.join(v3Dir, getPlatformInfo(FALLBACK_LUALS_VERSION).binaryRelativePath);
+      fs.mkdirSync(path.dirname(v3Bin), { recursive: true });
+      fs.writeFileSync(v3Bin, "v3-binary");
+      fs.writeFileSync(path.join(v3Dir, ".complete"), FALLBACK_LUALS_VERSION);
+
+      writeLuaLSMetadata(
+        {
+          lastCheckedWeek: getIsoWeek(),
+          latestVersion: "4.0.0",
+          lastCheckedDate: "2026-12-30",
+        },
+        tempDir,
+      );
+      mocks.isBinaryValid.mockReturnValue(true);
+
+      const resolved = await resolveLuaLSBinary(DEFAULT_LUALS_VERSION, { cacheDir: tempDir });
+      expect(resolved).toBe(v3Bin);
+      expect(mocks.fetchLatestLuaLSVersionFromGitHub).not.toHaveBeenCalled();
+    });
+
+    it("warns and avoids overwriting default metadata when explicit latest resolves to 4.x", async () => {
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+      mocks.fetchLatestLuaLSVersionFromGitHub.mockResolvedValueOnce("4.0.0");
+      mocks.downloadAndExtractLuaLS.mockResolvedValueOnce("/mock/4.0.0/lua-language-server");
+
+      const resolved = await resolveLuaLSBinary("latest", { cacheDir: tempDir });
+      expect(resolved).toBe("/mock/4.0.0/lua-language-server");
+      expect(mocks.fetchLatestLuaLSVersionFromGitHub).toHaveBeenCalledWith(undefined);
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("outside the supported 3.x"));
+      expect(readLuaLSMetadata(tempDir)).toBeNull();
+      warnSpy.mockRestore();
+    });
+
+    it("passes supported major 3 to GitHub lookup on default track and warns on explicit 4.x", async () => {
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+      mocks.fetchLatestLuaLSVersionFromGitHub.mockResolvedValueOnce("3.19.4");
+      mocks.downloadAndExtractLuaLS.mockResolvedValueOnce("/mock/3.19.4/lua-language-server");
+      await resolveLuaLSBinary(undefined, { cacheDir: tempDir });
+      expect(mocks.fetchLatestLuaLSVersionFromGitHub).toHaveBeenCalledWith(3);
+
+      mocks.execFileAsync.mockResolvedValueOnce({ stdout: "\n", stderr: "" });
+      mocks.downloadAndExtractLuaLS.mockResolvedValueOnce("/mock/4.0.0/lua-language-server");
+      await resolveLuaLSBinary("4.0.0", { cacheDir: tempDir });
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("outside the supported 3.x"));
+      warnSpy.mockRestore();
     });
   });
 

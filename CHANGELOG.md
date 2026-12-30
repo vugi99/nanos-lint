@@ -9,8 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Pinned the default automatic LuaLS resolution track to `3.x` (`DEFAULT_LUALS_VERSION = "3.x"`, `SUPPORTED_LUALS_MAJOR = 3`), filtering GitHub release lookups to stable `3.x` tags (falling back to `3.19.4` when offline), while still allowing manual selection of other versions (such as `4.x`, an exact tag, or `latest`) with an unsupported-version warning and without overwriting the default `3.x` weekly cache metadata (#108).
 - Updated `tests/pass/vehicle.lua`, `tests/fail/issue20_regression.lua`, and the matching assertion in `tests/integration/luals.test.ts` to use the new `VehicleWheeled:SetEngineSetup(settings)` table signature introduced in upstream `nanos-world/vscode-extension` (`docgen-output` commit `690e176`).
-- Updated dependencies via Dependabot PR #109: `glob` from 15.0.9 to 15.0.15, `oxfmt` from 0.83.0 to 0.84.0, `oxlint` from 1.98.0 to 1.99.0, `tsdown` from 0.23.11 to 0.23.13, and GitHub Action `softprops/action-gh-release` in `.github/workflows/release.yml` from 3.1.0 to 3.1.1 (`b8fc24e` to `4b16ca3`, v3).
+- Updated dependencies compared to `master` via Dependabot (#106, #109): `glob` from 15.0.5 to 15.0.15, `oxfmt` from 0.83.0 to 0.84.0, `oxlint` from 1.98.0 to 1.99.0, `oxlint-tsgolint` from 7.0.2009 to 7.1.2000, `tsdown` from 0.23.10 to 0.23.13, transitive dependencies `@isaacs/nonrecursive-glob-match` from 1.1.0 to 1.1.13, `brace-expansion` from 5.1.4 to 5.1.6, `minimatch` from 11.0.13 to 11.0.27, `path-scurry` from 4.1.2 to 4.1.6, `rolldown-plugin-dts` from 0.31.0 to 0.31.3, `tinyexec` from 1.5.1 to 1.6.0, `yuku` from 0.30.1 to 0.30.2, nested `tsdown` dependencies `@oxc-project/types` `0.164.0` and `rolldown` `1.6.0`, and GitHub Action `softprops/action-gh-release` in `.github/workflows/release.yml` from 3.0.6 to 3.1.1 (`76df9a0` to `4b16ca3`, v3).
 
 ## [4.0.1] - 2026-12-18
 
