@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import {
+  DEFAULT_LUALS_VERSION,
   FALLBACK_LUALS_VERSION,
   getIsoWeek,
   readLuaLSMetadata,
@@ -45,7 +46,7 @@ describe.skipIf(!isLiveTestsEnabled())("resolveLuaLSBinary cache handling", () =
       );
 
       execFileSyncCalls.length = 0;
-      const resolved = await resolveLuaLSBinary("latest", { cacheDir: baseCacheDir });
+      const resolved = await resolveLuaLSBinary(DEFAULT_LUALS_VERSION, { cacheDir: baseCacheDir });
 
       expect(resolved).toBe(latest);
       // One spawn in total: the fast path must not enumerate the cache.
@@ -60,17 +61,23 @@ describe.skipIf(!isLiveTestsEnabled())("resolveLuaLSBinary cache handling", () =
     let releaseLookup: ReturnType<typeof vi.spyOn> | undefined;
     try {
       const seeded = await seedCachedLuaLS(baseCacheDir, FALLBACK_LUALS_VERSION);
-      releaseLookup = vi
-        .spyOn(globalThis, "fetch")
-        .mockResolvedValue(
-          new Response(JSON.stringify({ tag_name: `v${FALLBACK_LUALS_VERSION}` })),
-        );
+      releaseLookup = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+        new Response(
+          JSON.stringify([
+            {
+              tag_name: `v${FALLBACK_LUALS_VERSION}`,
+              draft: false,
+              prerelease: false,
+            },
+          ]),
+        ),
+      );
 
-      const resolved = await resolveLuaLSBinary("latest", { cacheDir: baseCacheDir });
+      const resolved = await resolveLuaLSBinary(DEFAULT_LUALS_VERSION, { cacheDir: baseCacheDir });
 
       expect(resolved).toBe(seeded);
       expect(releaseLookup).toHaveBeenCalledExactlyOnceWith(
-        "https://api.github.com/repos/LuaLS/lua-language-server/releases/latest",
+        "https://api.github.com/repos/LuaLS/lua-language-server/releases?per_page=100",
         expect.any(Object),
       );
       expect(fs.existsSync(path.join(baseCacheDir, "metadata.json"))).toBe(true);

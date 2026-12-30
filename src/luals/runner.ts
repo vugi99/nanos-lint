@@ -11,9 +11,14 @@ import { filterReportByTargetPaths } from "../target-resolver.js";
 import {
   DEFAULT_LUALS_VERSION,
   FALLBACK_LUALS_VERSION,
+  SUPPORTED_LUALS_MAJOR,
+  compareLuaLSVersions,
+  parseLuaLSMajor,
+  parseLuaLSMajorSelector,
   resolveLuaLSVersion,
   fetchLatestLuaLSVersionFromGitHub,
   sanitizeLuaLSVersion,
+  warnIfUnsupportedLuaLSVersion,
 } from "./version.js";
 import { getPlatformInfo } from "./platform.js";
 import {
@@ -65,13 +70,18 @@ export async function resolveLuaLSBinary(
     return assertValidLuaLSBinary(process.env.LUALS_BIN, "LUALS_BIN");
   }
 
-  const isDefaultOrLatest = !version || version === "latest";
+  const effectiveVersion = version.trim() || DEFAULT_LUALS_VERSION;
+  const requestedMajor = parseLuaLSMajorSelector(effectiveVersion);
+  const isDefaultTrack =
+    effectiveVersion.toLowerCase() === DEFAULT_LUALS_VERSION ||
+    requestedMajor === SUPPORTED_LUALS_MAJOR;
+  const isAutoTrack = isDefaultTrack || effectiveVersion === "latest";
 
   const baseCacheDir = options?.cacheDir ?? getBaseLuaLSCacheDir();
 
-  // When a specific version is explicitly requested (not "latest"):
-  if (!isDefaultOrLatest) {
+  if (!isAutoTrack) {
     const resolvedVersion = await resolveLuaLSVersion(version);
+    warnIfUnsupportedLuaLSVersion(resolvedVersion);
     const info = getPlatformInfo(resolvedVersion);
 
     // User cache for explicitly requested version
@@ -158,17 +168,22 @@ export async function resolveLuaLSBinary(
     }
   }
 
-  // 3. Default/latest version: Weekly cache check & auto-cleanup
+  const targetMajor = isDefaultTrack ? SUPPORTED_LUALS_MAJOR : undefined;
+  const matchesTargetMajor = (ver: string): boolean =>
+    targetMajor === undefined || parseLuaLSMajor(ver) === targetMajor;
+
   const currentWeek = getIsoWeek();
-  const metadata = readLuaLSMetadata(baseCacheDir);
+  const metadata = isDefaultTrack ? readLuaLSMetadata(baseCacheDir) : null;
 
   // Fast path first: enumerating the cache would spawn every cached binary.
   const safeLatest = metadata?.latestVersion ? sanitizeLuaLSVersion(metadata.latestVersion) : null;
+  const metadataMatchesTrack = safeLatest !== null && matchesTargetMajor(safeLatest);
   if (
+    isDefaultTrack &&
     options?.reuseExisting !== false &&
     metadata &&
     metadata.lastCheckedWeek === currentWeek &&
-    safeLatest
+    metadataMatchesTrack
   ) {
     const info = getPlatformInfo(safeLatest);
     const targetDir = path.resolve(getCacheDir(safeLatest, baseCacheDir));
@@ -183,27 +198,30 @@ export async function resolveLuaLSBinary(
 
   const cachedVersions =
     options?.reuseExisting !== false ? listCachedLuaLSVersions(baseCacheDir) : [];
+  const compatibleCached = cachedVersions
+    .filter(matchesTargetMajor)
+    .sort((a, b) => compareLuaLSVersions(b, a));
 
-  // Same week, but the recorded version is unusable: reuse another cached one.
-  const firstCachedVersion = cachedVersions[0];
+  const firstCachedVersion = compatibleCached[0];
   if (
+    isDefaultTrack &&
     options?.reuseExisting !== false &&
     metadata &&
     metadata.lastCheckedWeek === currentWeek &&
+    metadataMatchesTrack &&
     firstCachedVersion
   ) {
     const info = getPlatformInfo(firstCachedVersion);
     return path.join(getCacheDir(firstCachedVersion, baseCacheDir), info.binaryRelativePath);
   }
 
-  // We need to check for updates (new week, missing metadata, or no valid binary in cache)
-  const onlineTag = await fetchLatestLuaLSVersionFromGitHub();
+  const onlineTag = await fetchLatestLuaLSVersionFromGitHub(targetMajor);
   const today = new Date().toISOString().split("T")[0];
 
   let targetVersion: string;
   if (onlineTag) {
     targetVersion = onlineTag;
-  } else if (metadata?.latestVersion && cachedVersions.includes(metadata.latestVersion)) {
+  } else if (metadata?.latestVersion && compatibleCached.includes(metadata.latestVersion)) {
     logger.info(
       `[luals] Network unreachable or rate limited; using cached LuaLS ${metadata.latestVersion}.`,
     );
@@ -217,15 +235,18 @@ export async function resolveLuaLSBinary(
     targetVersion = FALLBACK_LUALS_VERSION;
   }
 
-  // Update metadata with the current week and target version
-  writeLuaLSMetadata(
-    {
-      lastCheckedWeek: currentWeek,
-      latestVersion: targetVersion,
-      lastCheckedDate: today,
-    },
-    baseCacheDir,
-  );
+  warnIfUnsupportedLuaLSVersion(targetVersion);
+
+  if (isDefaultTrack) {
+    writeLuaLSMetadata(
+      {
+        lastCheckedWeek: currentWeek,
+        latestVersion: targetVersion,
+        lastCheckedDate: today,
+      },
+      baseCacheDir,
+    );
+  }
 
   const info = getPlatformInfo(targetVersion);
   const targetCacheDir = getCacheDir(targetVersion, baseCacheDir);
@@ -235,8 +256,9 @@ export async function resolveLuaLSBinary(
   if (fs.existsSync(targetBinaryPath)) {
     if (fs.existsSync(completeMarker) && isBinaryValid(targetBinaryPath)) {
       if (options?.reuseExisting !== false) {
-        // Already downloaded and valid; clean up any older versions
-        cleanupOldCachedLuaLSVersions(targetVersion, baseCacheDir);
+        if (isDefaultTrack) {
+          cleanupOldCachedLuaLSVersions(targetVersion, baseCacheDir);
+        }
         return targetBinaryPath;
       }
     } else {
@@ -280,8 +302,9 @@ export async function resolveLuaLSBinary(
     throw err;
   }
 
-  // If update is found, download latest LuaLS to replace the older one, remove the older one from cache afterwards
-  cleanupOldCachedLuaLSVersions(targetVersion, baseCacheDir);
+  if (isDefaultTrack) {
+    cleanupOldCachedLuaLSVersions(targetVersion, baseCacheDir);
+  }
 
   return downloadedBinary;
 }
@@ -312,7 +335,7 @@ export async function runLuaLSCheck(
 
   const binary = options.lualsBin
     ? options.offline
-      ? validateOfflineBinary(options.lualsBin, options.lualsVersion ?? "latest")
+      ? validateOfflineBinary(options.lualsBin, options.lualsVersion ?? DEFAULT_LUALS_VERSION)
       : assertValidLuaLSBinary(options.lualsBin, "--luals-bin")
     : await resolveLuaLSBinary(options.lualsVersion, { offline: options.offline });
 

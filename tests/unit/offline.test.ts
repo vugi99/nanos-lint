@@ -80,6 +80,11 @@ describe.skipIf(!isLiveTestsEnabled())("offline with local LuaLS", () => {
     });
     vi.stubGlobal("fetch", fetch);
     expect(await resolveLuaLSBinary("latest", { offline: true, cacheDir })).toBe(binary);
+    expect(await resolveLuaLSBinary("3.x", { offline: true, cacheDir })).toBe(binary);
+    const v4Binary = await seedCachedLuaLS(cacheDir, "4.0.0");
+    expect(await resolveLuaLSBinary("3.x", { offline: true, cacheDir })).toBe(binary);
+    expect(await resolveLuaLSBinary("latest", { offline: true, cacheDir })).toBe(v4Binary);
+    expect(await resolveLuaLSBinary("4.x", { offline: true, cacheDir })).toBe(v4Binary);
     expect(await resolveLuaLSBinary("v3.19.1", { offline: true, cacheDir })).toBe(binary);
     await expect(resolveLuaLSBinary("99.0.0", { offline: true, cacheDir })).rejects.toThrow(
       "Offline",

@@ -13,6 +13,7 @@ import {
   resolveLuaLSBinary,
   getPlatformInfo,
   getIsoWeek,
+  DEFAULT_LUALS_VERSION,
   FALLBACK_LUALS_VERSION,
 } from "../../src/luals/index.js";
 
@@ -247,7 +248,7 @@ describe("Cache Corruption Detection and Self-Healing", () => {
 
       try {
         await expect(
-          resolveLuaLSBinary("latest", { cacheDir: lualsDir, reuseExisting: true }),
+          resolveLuaLSBinary(DEFAULT_LUALS_VERSION, { cacheDir: lualsDir, reuseExisting: true }),
         ).rejects.toThrow();
         // The traversing version was dropped and replaced by the safe fallback.
         expect(readLuaLSMetadata(lualsDir)?.latestVersion).toBe(FALLBACK_LUALS_VERSION);

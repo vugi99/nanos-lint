@@ -4,7 +4,7 @@
 [![npm version](https://img.shields.io/npm/v/nanos-lint.svg)](https://www.npmjs.com/package/nanos-lint)
 [![Node.js Version](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](https://nodejs.org/)
 [![Lua Version](https://img.shields.io/badge/Lua-5.4.9-blue.svg)](https://www.lua.org/manual/5.4/)
-[![LuaLS Version](https://img.shields.io/badge/LuaLS-latest-brightgreen.svg)](https://github.com/LuaLS/lua-language-server)
+[![LuaLS Version](https://img.shields.io/badge/LuaLS-3.x-brightgreen.svg)](https://github.com/LuaLS/lua-language-server)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 A dedicated, fast linter and type-checker for **[nanos world](https://nanos-world.com/)** Lua scripts powered by the **[Lua Language Server (LuaLS)](https://github.com/LuaLS/lua-language-server)**.
@@ -18,7 +18,7 @@ A dedicated, fast linter and type-checker for **[nanos world](https://nanos-worl
 - **Zero-Install Local CLI**: Run directly via `npx nanos-lint [path]` without installing anything.
 - **Native GitHub Action**: Use `vugi99/nanos-lint` directly in CI workflows with inline GitHub PR annotations.
 - **Workspace Config Merging**: Fully respects local `.luarc.json` files, merging your project globals and disabled diagnostics on top of the nanos API.
-- **Cross-Platform**: Works on **Windows x64**, **Linux (x64, arm64)**, and **macOS (Apple Silicon arm64, Intel x64)**. Automatically downloads and caches platform LuaLS binaries, defaulting to the latest LuaLS release and falling back to 3.19.4 when offline.
+- **Cross-Platform**: Works on **Windows x64**, **Linux (x64, arm64)**, and **macOS (Apple Silicon arm64, Intel x64)**. Automatically downloads and caches platform LuaLS binaries, defaulting to the latest supported LuaLS 3.x release (falling back to 3.19.4 when offline). Other versions (such as `4.x`, an exact tag, or `latest`) can be requested manually via `--luals-version` and are flagged as unsupported.
 - **Modern Node.js Runtime**: Built targeting Node.js (>= 22).
 
 ---
@@ -75,7 +75,7 @@ nanos-lint warmup                         # provision cache online
 nanos-lint check Packages/events --offline
 ```
 
-For `latest`, offline mode selects the highest usable cached version (numeric tag order)
+For `3.x` (the default), `<major>.x`, or `latest`, offline mode selects the highest usable matching cached version (numeric tag order)
 and reports it, then tries `PATH`. `LUALS_BIN` overrides discovery.
 Pinned versions require a matching cache or local executable. Custom annotations
 (`--annotations` or `NANOS_ANNOTATIONS_PATH`) and valid stale cached annotations work offline. `warmup --offline` verifies local assets without
@@ -203,7 +203,7 @@ jobs:
 | `config`          | Path to a custom `.luarc.json` configuration file                                     | `""`      |
 | `annotations`     | Path to a custom `annotations.lua` file                                               | `""`      |
 | `ignore`          | Files or directories to ignore (supports glob patterns, newline or comma separated)   | `""`      |
-| `luals-version`   | Version of `lua-language-server` to use                                               | `latest`  |
+| `luals-version`   | Version of `lua-language-server` to use (`3.x`, `<major>.x`, exact tag, or `latest`)  | `3.x`     |
 | `baseline`        | Accepted diagnostic baseline; only new diagnostics fail                               | `""`      |
 | `write-baseline`  | Record current diagnostics and exit successfully                                      | `""`      |
 | `baseline-strict` | Also fail when baseline entries disappear (requires `baseline`)                       | `false`   |
@@ -251,7 +251,7 @@ OPTIONS:
   --annotations=<path>     Path to custom annotations.lua file (applies to check, init --vendor, copy-annotations, and export-types --with-nanos)
   --format=<format>        Output format: pretty, json, github (default: pretty)
   --github                 Output in GitHub Actions format (shortcut for --format=github)
-  --luals-version=<ver>    Version of LuaLS to use (default: latest, falling back to 3.19.4 when offline)
+  --luals-version=<ver>    Version of LuaLS to use (default: 3.x, falling back to 3.19.4 when offline; other majors/tags or "latest" can be set manually and warn as unsupported)
   --baseline <path>        Report and fail only on new diagnostics
   --write-baseline <path>  Record diagnostics and exit 0
   --baseline-strict        Also fail on stale entries (requires --baseline)

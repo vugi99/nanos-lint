@@ -129,8 +129,8 @@ describe.skipIf(!isLiveTestsEnabled())("LuaLS live integration tests", () => {
       const allDiags = Object.values(result.diagnostics).flat();
       const hasIssue20Warning = allDiags.some(
         (d) =>
-          d.code === "param-type-mismatch" &&
-          d.message.includes("Cannot assign `string` to parameter `integer?`"),
+          d.code === "assign-type-mismatch" &&
+          d.message.includes("Cannot assign `string` to `integer`"),
       );
       expect(hasIssue20Warning).toBe(true);
     } finally {

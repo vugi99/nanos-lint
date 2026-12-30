@@ -29,7 +29,8 @@ vi.mock("../../src/luals/version.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../src/luals/version.js")>();
   return {
     ...actual,
-    fetchLatestLuaLSVersionFromGitHub: () => mocks.fetchLatestLuaLSVersionFromGitHub(),
+    fetchLatestLuaLSVersionFromGitHub: (...args: unknown[]) =>
+      mocks.fetchLatestLuaLSVersionFromGitHub(...args),
   };
 });
 
@@ -44,8 +45,13 @@ vi.mock("../../src/luals/validation.js", async (importOriginal) => {
 
 import { resolveLuaLSBinary, runLuaLSCheck } from "../../src/luals/runner.js";
 import { getPlatformInfo } from "../../src/luals/platform.js";
-import { getCacheDir } from "../../src/luals/cache.js";
-import { FALLBACK_LUALS_VERSION } from "../../src/luals/version.js";
+import {
+  getCacheDir,
+  getIsoWeek,
+  readLuaLSMetadata,
+  writeLuaLSMetadata,
+} from "../../src/luals/cache.js";
+import { DEFAULT_LUALS_VERSION, FALLBACK_LUALS_VERSION } from "../../src/luals/version.js";
 
 describe("luals runner unit coverage", () => {
   let tempDir: string;
@@ -177,6 +183,135 @@ describe("luals runner unit coverage", () => {
         code: "ERR_LUALS_CORRUPTED_CACHE",
         message: expect.stringContaining("verify your network connection"),
       });
+    });
+
+    it("pins the default 3.x track and rewrites stale 4.x metadata so subsequent runs hit the fast path", async () => {
+      const v4Dir = getCacheDir("4.0.0", tempDir);
+      const v4Bin = path.join(v4Dir, getPlatformInfo("4.0.0").binaryRelativePath);
+      fs.mkdirSync(path.dirname(v4Bin), { recursive: true });
+      fs.writeFileSync(v4Bin, "v4-binary");
+      fs.writeFileSync(path.join(v4Dir, ".complete"), "4.0.0");
+
+      const v3Dir = getCacheDir(FALLBACK_LUALS_VERSION, tempDir);
+      const v3Bin = path.join(v3Dir, getPlatformInfo(FALLBACK_LUALS_VERSION).binaryRelativePath);
+      fs.mkdirSync(path.dirname(v3Bin), { recursive: true });
+      fs.writeFileSync(v3Bin, "v3-binary");
+      fs.writeFileSync(path.join(v3Dir, ".complete"), FALLBACK_LUALS_VERSION);
+
+      writeLuaLSMetadata(
+        {
+          lastCheckedWeek: getIsoWeek(),
+          latestVersion: "4.0.0",
+          lastCheckedDate: "2026-12-30",
+        },
+        tempDir,
+      );
+      mocks.isBinaryValid.mockReturnValue(true);
+      mocks.fetchLatestLuaLSVersionFromGitHub.mockResolvedValueOnce(FALLBACK_LUALS_VERSION);
+
+      mocks.isBinaryValid.mockImplementation((p: string) => fs.existsSync(p));
+
+      const resolved = await resolveLuaLSBinary(DEFAULT_LUALS_VERSION, { cacheDir: tempDir });
+      expect(resolved).toBe(v3Bin);
+      expect(mocks.fetchLatestLuaLSVersionFromGitHub).toHaveBeenCalledExactlyOnceWith(3);
+      expect(readLuaLSMetadata(tempDir)?.latestVersion).toBe(FALLBACK_LUALS_VERSION);
+
+      mocks.fetchLatestLuaLSVersionFromGitHub.mockClear();
+      const second = await resolveLuaLSBinary(DEFAULT_LUALS_VERSION, { cacheDir: tempDir });
+      expect(second).toBe(v3Bin);
+      expect(mocks.fetchLatestLuaLSVersionFromGitHub).not.toHaveBeenCalled();
+    });
+
+    it("selects the highest compatible cached version even when directory order is unsorted", async () => {
+      const makeCached = (version: string): string => {
+        const dir = getCacheDir(version, tempDir);
+        const bin = path.join(dir, getPlatformInfo(version).binaryRelativePath);
+        fs.mkdirSync(path.dirname(bin), { recursive: true });
+        fs.writeFileSync(bin, version);
+        fs.writeFileSync(path.join(dir, ".complete"), version);
+        return bin;
+      };
+      makeCached("3.18.0");
+      const newerBin = makeCached(FALLBACK_LUALS_VERSION);
+      writeLuaLSMetadata(
+        {
+          lastCheckedWeek: getIsoWeek(),
+          latestVersion: "3.99.0-missing",
+          lastCheckedDate: "2026-12-30",
+        },
+        tempDir,
+      );
+
+      const origReaddir = fs.readdirSync;
+      vi.spyOn(fs, "readdirSync").mockImplementation((...args) => {
+        if (String(args[0]) === tempDir) {
+          const entries = origReaddir(
+            ...(args as Parameters<typeof fs.readdirSync>),
+          ) as unknown as fs.Dirent[];
+          return [...entries].sort((a, b) => a.name.localeCompare(b.name)) as never;
+        }
+        return origReaddir(...(args as Parameters<typeof fs.readdirSync>));
+      });
+
+      mocks.isBinaryValid.mockImplementation((p: string) => fs.existsSync(p));
+
+      const resolved = await resolveLuaLSBinary(DEFAULT_LUALS_VERSION, { cacheDir: tempDir });
+      expect(resolved).toBe(newerBin);
+      expect(mocks.fetchLatestLuaLSVersionFromGitHub).not.toHaveBeenCalled();
+    });
+
+    it("warns and ignores current-week metadata when explicit latest is padded or resolves to 4.x", async () => {
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+      writeLuaLSMetadata(
+        {
+          lastCheckedWeek: getIsoWeek(),
+          latestVersion: "4.0.0",
+          lastCheckedDate: "2026-12-30",
+        },
+        tempDir,
+      );
+      mocks.fetchLatestLuaLSVersionFromGitHub.mockResolvedValueOnce("4.0.0");
+      mocks.downloadAndExtractLuaLS.mockResolvedValueOnce("/mock/4.0.0/lua-language-server");
+
+      const resolved = await resolveLuaLSBinary(" latest ", { cacheDir: tempDir });
+      expect(resolved).toBe("/mock/4.0.0/lua-language-server");
+      expect(mocks.fetchLatestLuaLSVersionFromGitHub).toHaveBeenCalledWith(undefined);
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("outside the supported 3.x"));
+      expect(readLuaLSMetadata(tempDir)?.latestVersion).toBe("4.0.0");
+      warnSpy.mockRestore();
+    });
+
+    it("normalizes mixed-case 3.X and whitespace-only selectors to the default 3.x track", async () => {
+      mocks.fetchLatestLuaLSVersionFromGitHub.mockResolvedValueOnce("3.19.4");
+      mocks.downloadAndExtractLuaLS.mockResolvedValueOnce("/mock/3.19.4/lua-language-server");
+      await resolveLuaLSBinary(" 3.X ", { cacheDir: tempDir });
+      expect(mocks.fetchLatestLuaLSVersionFromGitHub).toHaveBeenCalledWith(3);
+      expect(readLuaLSMetadata(tempDir)?.latestVersion).toBe("3.19.4");
+
+      mocks.fetchLatestLuaLSVersionFromGitHub.mockClear();
+      const v3Dir = getCacheDir("3.19.4", tempDir);
+      const v3Bin = path.join(v3Dir, getPlatformInfo("3.19.4").binaryRelativePath);
+      fs.mkdirSync(path.dirname(v3Bin), { recursive: true });
+      fs.writeFileSync(v3Bin, "v3");
+      fs.writeFileSync(path.join(v3Dir, ".complete"), "3.19.4");
+
+      const resolved = await resolveLuaLSBinary("   ", { cacheDir: tempDir });
+      expect(resolved).toBe(v3Bin);
+      expect(mocks.fetchLatestLuaLSVersionFromGitHub).not.toHaveBeenCalled();
+    });
+
+    it("passes supported major 3 to GitHub lookup on default track and warns on explicit 4.x", async () => {
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+      mocks.fetchLatestLuaLSVersionFromGitHub.mockResolvedValueOnce("3.19.4");
+      mocks.downloadAndExtractLuaLS.mockResolvedValueOnce("/mock/3.19.4/lua-language-server");
+      await resolveLuaLSBinary(undefined, { cacheDir: tempDir });
+      expect(mocks.fetchLatestLuaLSVersionFromGitHub).toHaveBeenCalledWith(3);
+
+      mocks.execFileAsync.mockResolvedValueOnce({ stdout: "\n", stderr: "" });
+      mocks.downloadAndExtractLuaLS.mockResolvedValueOnce("/mock/4.0.0/lua-language-server");
+      await resolveLuaLSBinary("4.0.0", { cacheDir: tempDir });
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("outside the supported 3.x"));
+      warnSpy.mockRestore();
     });
   });
 

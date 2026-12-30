@@ -6,12 +6,20 @@ local my_vehicle = VehicleWheeled(spawn_loc, spawn_rot, "nanos-world::SM_Jeep")
 my_vehicle:SetEngineStarted(true)
 my_vehicle:SetHeadlightsEnabled(true)
 
--- Test SetEngineSetup with valid parameters
-my_vehicle:SetEngineSetup(700, 5700, 1200, 0.05, 5, 600, {
-    [0] = 0.0,
-    [1140] = 0.9,
-    [2280] = 1.0,
-    [4560] = 0.8,
-    [5700] = 0.0,
+-- Test SetEngineSetup with valid settings table
+my_vehicle:SetEngineSetup({
+    max_torque = 700,
+    max_rpm = 5700,
+    idle_rpm = 1200,
+    brake_effect = 0.05,
+    rev_up_moi = 5,
+    rev_down_rate = 600,
+    torque_curve = {
+        [0] = 0.0,
+        [1140] = 0.9,
+        [2280] = 1.0,
+        [4560] = 0.8,
+        [5700] = 0.0,
+    },
 })
 

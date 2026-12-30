@@ -313,7 +313,7 @@ describe("cli module flag and command parsing", () => {
 
       const codeDefault = await runCLI(["download-luals"]);
       expect(codeDefault).toBe(0);
-      expect(lualsSpy).toHaveBeenCalledWith("latest", { offline: undefined });
+      expect(lualsSpy).toHaveBeenCalledWith("3.x", { offline: undefined });
 
       const codePositional = await runCLI(["download-luals", "3.13.5"]);
       expect(codePositional).toBe(0);
@@ -343,7 +343,7 @@ describe("cli module flag and command parsing", () => {
 
       const codeDefault = await runCLI(["warmup"]);
       expect(codeDefault).toBe(0);
-      expect(lualsSpy).toHaveBeenCalledWith("latest", { offline: undefined });
+      expect(lualsSpy).toHaveBeenCalledWith("3.x", { offline: undefined });
       expect(annotSpy).toHaveBeenCalledWith({ customPath: undefined, offline: undefined });
       expect(logSpy).toHaveBeenCalledWith(
         expect.stringContaining("[warmup] LuaLS binary ready: /mock/bin/luals"),

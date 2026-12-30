@@ -31,9 +31,9 @@ inputs:
     required: false
     default: ""
   luals-version:
-    description: 'Version of LuaLS to use (or "latest")'
+    description: 'Version of LuaLS to use ("3.x", an exact release tag, "<major>.x", or "latest"; non-3.x versions are unsupported)'
     required: false
-    default: "latest"
+    default: "3.x"
   baseline:
     description: "Path to an accepted diagnostic baseline; only new diagnostics fail"
     required: false
